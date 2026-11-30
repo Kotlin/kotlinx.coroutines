@@ -93,9 +93,9 @@ suspend fun calculateAnswers(): List<Int> = coroutineScope {
 }
 ```
 
-### Task 3 – Implement concurrent loading
+### Task – Implement concurrent loading
 
-Open the `desktop-client/src/jvmMain/kotlin/org/example/articles/tasks/Task2SequentialVsAsynchronous.kt` file.
+Open the `desktop-client/src/jvmMain/.../articles/tasks/Task2SequentialVsAsynchronous.kt` file.
 
 It contains the `loadArticlesConcurrently()` function with a `TODO()` placeholder:
 
@@ -165,7 +165,7 @@ The requests remain in progress concurrently, so the longest simulated delay det
 
 ### Test your implementation
 
-Run the tests in the `desktop-client/src/jvmTest/kotlin/org/example/articles/tasks/Task2SequentialVsAsynchronousKtTest.kt` file.
+Run the tests in the `desktop-client/src/jvmTest/.../articles/tasks/Task2SequentialVsAsynchronousKtTest.kt` file.
 
 The tests check that the `loadArticlesConcurrently()` function returns the expected `Article` objects.
 They also check that loading takes two seconds of virtual time, which matches the longest possible simulated delay.

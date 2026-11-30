@@ -68,9 +68,9 @@ However, this doesn't happen automatically through cancellation propagation beca
 >
 {style="warning"}
 
-### Task 4 – Implement loading with `GlobalScope`
+### Task – Implement loading with `GlobalScope`
 
-Open the `desktop-client/src/jvmMain/kotlin/org/example/articles/tasks/Task3StructuredConcurrency.kt` file.
+Open the `desktop-client/src/jvmMain/.../articles/tasks/Task3StructuredConcurrency.kt` file.
 It contains the `loadArticlesNonCancelable()` function with a `TODO()` placeholder:
 
 ```kotlin
@@ -115,7 +115,7 @@ suspend fun loadArticlesNonCancelable(
 First, run the application and select **CONCURRENT** from the **Loading Mode** menu.
 Click **Load comments**, then click **Cancel** before loading finishes.
 
-When you click **Cancel**, the `ArticlesViewModel.cancelLoading()` function in the `desktop-client/src/jvmMain/kotlin/org/example/articles/ui/ArticlesViewModel.kt` file invokes `cancel()` on `loadingJob`.
+When you click **Cancel**, the `ArticlesViewModel.cancelLoading()` function in the `desktop-client/src/jvmMain/.../articles/ui/ArticlesViewModel.kt` file invokes `cancel()` on `loadingJob`.
 This property stores the `Job` returned by the `.launch()` call in `loadComments()`.
 
 In **CONCURRENT** mode, cancellation propagates through the coroutine hierarchy to the child coroutines started inside the `loadArticlesConcurrently()` function.
@@ -133,7 +133,7 @@ As a result, they continue requesting comments after the parent loading coroutin
 
 ### Test your implementation
 
-Run the tests in the `desktop-client/src/jvmTest/kotlin/org/example/articles/tasks/Task3StructuredConcurrencyKtTest.kt` file.
+Run the tests in the `desktop-client/src/jvmTest/.../articles/tasks/Task3StructuredConcurrencyKtTest.kt` file.
 
 The tests verify that the `loadArticlesNonCancelable()` function returns the expected `Article` objects when loading completes.
 They also verify that the `loadArticlesConcurrently()` function reacts to cancellation.

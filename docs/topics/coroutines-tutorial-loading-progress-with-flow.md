@@ -44,9 +44,9 @@ suspend fun printMessages() {
 }
 ```
 
-### Task 5 – Implement progress reporting
+### Task – Implement progress reporting
 
-Open the `desktop-client/src/jvmMain/kotlin/org/example/articles/tasks/Task4Progress.kt` file.
+Open the `desktop-client/src/jvmMain/.../articles/tasks/Task4Progress.kt` file.
 It contains the `observeArticlesLoading()` function with a `TODO()` placeholder:
 
 ```kotlin
@@ -56,7 +56,7 @@ fun observeArticlesLoading(service: BlogService): Flow<Article> = flow {
 }
 ```
 
-Implement the function by adapting the sequential loading logic from the suspending `loadArticles()` function in the `desktop-client/src/jvmMain/kotlin/org/example/articles/tasks/Task1BlockVsSuspend.kt` file.
+Implement the function by adapting the sequential loading logic from the suspending `loadArticles()` function in the `desktop-client/src/jvmMain/.../articles/tasks/Task1BlockVsSuspend.kt` file.
 Load the comments for one article at a time and emit each resulting `Article` object as soon as its comments have loaded.
 
 #### Tip for progress reporting {initial-collapse-state="collapsed" collapsible="true" id="progress-reporting-tip"}
@@ -163,7 +163,7 @@ val totalTime = testScheduler.timeSource.measureTime {
 }
 ```
 
-Open the `desktop-client/src/jvmTest/kotlin/org/example/articles/exercises/SequentialTest.kt` file.
+Open the `desktop-client/src/jvmTest/.../articles/exercises/SequentialTest.kt` file.
 It contains the following test functions with `TODO()` placeholders:
 
 ```kotlin
@@ -260,8 +260,8 @@ fun `test observeArticlesLoading Duration`() = runTest {
 
 ### Test your implementation
 
-If you completed the optional test-writing exercise, run the tests in the `desktop-client/src/jvmTest/kotlin/org/example/articles/exercises/SequentialTest.kt` file.
-Otherwise, run the provided tests in the `desktop-client/src/jvmTest/kotlin/org/example/articles/tasks/Task4ProgressKtTest.kt` file.
+If you completed the optional test-writing exercise, run the tests in the `desktop-client/src/jvmTest/.../articles/exercises/SequentialTest.kt` file.
+Otherwise, run the provided tests in the `desktop-client/src/jvmTest/.../articles/tasks/Task4ProgressKtTest.kt` file.
 
 The tests use the [Turbine library](https://github.com/cashapp/turbine) to collect and check the flow's emissions.
 They check that the `observeArticlesLoading()` function:

@@ -78,7 +78,7 @@ fun getArticleInfoList(): List<ArticleInfo> {
 The `getArticlesCall()` function prepares an HTTP request.
 The `execute()` function sends the request and blocks the current thread until the server returns a response.
 
-### Task 1 – Implement the blocking function
+### Task – Implement the blocking function
 
 In the `Task1BlockVsSuspend.kt` file, find the following `TODO()` placeholder function:
 
@@ -88,7 +88,7 @@ fun loadArticles(serviceBlocking: BlogServiceBlocking): List<Article> {
 }
 ```
 
-> Before implementing the function, open `desktop-client/src/jvmMain/kotlin/org/example/articles/network/BlogServiceBlocking.kt` and inspect the functions available for loading articles and comments.
+> Before implementing the function, open `desktop-client/src/jvmMain/.../articles/network/BlogServiceBlocking.kt` and inspect the functions available for loading articles and comments.
 > 
 {style="tip"}
 
@@ -186,7 +186,7 @@ Inside this lambda, you can call suspending functions.
 
 In this project, `loadingScope` is the `CoroutineScope` used for loading articles.
 Each time you click **Load comments**, the `ArticlesViewModel.loadComments()` function in the
-`desktop-client/src/jvmMain/kotlin/org/example/articles/ui/ArticlesViewModel.kt` file calls the
+`desktop-client/src/jvmMain/.../articles/ui/ArticlesViewModel.kt` file calls the
 `.launch()` coroutine builder function and runs the selected loading mode inside it:
 
 ```kotlin
@@ -209,7 +209,7 @@ loadingJob = loadingScope.launch(coroutineExceptionHandler) {
 
 Because `.launch()` takes a suspending lambda, it can call the suspending `loadArticles(service)` function.
 
-### Task 2 — Implement the suspending function
+### Task — Implement the suspending function
 
 In the `Task1BlockVsSuspend.kt` file, replace the `TODO()` placeholder in the following function:
 
@@ -219,7 +219,7 @@ suspend fun loadArticles(service: BlogService): List<Article> {
 }
 ```
 
-> Before implementing the function, open the `desktop-client/src/jvmMain/kotlin/org/example/articles/network/BlogService.kt` file and inspect the suspending functions available for loading articles and comments.
+> Before implementing the function, open the `desktop-client/src/jvmMain/.../articles/network/BlogService.kt` file and inspect the suspending functions available for loading articles and comments.
 > 
 {style="tip"}
 
@@ -264,7 +264,7 @@ Loading still takes approximately 10 seconds because the application requests co
 
 ## Test your implementation
 
-Run the tests in the `desktop-client/src/jvmTest/kotlin/org/example/articles/tasks/Task1BlockVsSuspendKtTest.kt` file.
+Run the tests in the `desktop-client/src/jvmTest/.../articles/tasks/Task1BlockVsSuspendKtTest.kt` file.
 
 In IntelliJ IDEA, click the **Run** icon in the gutter next to the test class declaration.
 

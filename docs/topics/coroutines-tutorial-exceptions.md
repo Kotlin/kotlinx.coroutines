@@ -103,7 +103,7 @@ Other child coroutines can continue running, and you can start new child corouti
 
 ### Observe a failed loading attempt
 
-Open the `desktop-client/src/jvmMain/kotlin/org/example/articles/tasks/Task6Exceptions.kt` file.
+Open the `desktop-client/src/jvmMain/.../articles/tasks/Task6Exceptions.kt` file.
 
 This file declares the `ArticleResult` type, which represents the outcome of loading one article:
 
@@ -134,7 +134,7 @@ Run the application, select **UNSTABLE_NETWORK** from the **Loading Mode** menu,
 The first unsuccessful response throws a `NetworkException`, which stops the loading attempt. 
 The application then displays **Loading status: failed** and **Loading failed: HTTP 500**.
 
-The `loadingScope` property in the `desktop-client/src/jvmMain/kotlin/org/example/articles/ui/ArticlesViewModel.kt` file currently uses a regular `Job`:
+The `loadingScope` property in the `desktop-client/src/jvmMain/.../articles/ui/ArticlesViewModel.kt` file currently uses a regular `Job`:
 
 ```kotlin
 private val loadingScope =
@@ -146,9 +146,9 @@ The exception from the loading coroutine propagates to this `Job` and cancels it
 
 If you click **Load comments** again, the application can't run another loading attempt because the `Job` is already canceled.
 
-### Task 7 – Implement independent loading attempts
+### Task – Implement independent loading attempts
 
-Open the `desktop-client/src/jvmMain/kotlin/org/example/articles/ui/ArticlesViewModel.kt` file and find the `loadingScope` property:
+Open the `desktop-client/src/jvmMain/.../articles/ui/ArticlesViewModel.kt` file and find the `loadingScope` property:
 
 ```kotlin
 private val loadingScope =
@@ -195,7 +195,7 @@ If you click **Load comments** again, the application starts another loading att
 So far, one unsuccessful comment request stops the entire loading attempt.
 Let's handle these failures separately so that the remaining requests can continue.
 
-The `desktop-client/src/jvmMain/kotlin/org/example/articles/network/BlogService.kt` file declares the `getArticleInfoListUnstable()`
+The `desktop-client/src/jvmMain/.../articles/network/BlogService.kt` file declares the `getArticleInfoListUnstable()`
 and `getCommentsUnstable()` suspending functions for requesting data with simulated network failures:
 
 ```kotlin
@@ -245,9 +245,9 @@ As a result, one unsuccessful comment response stops the loading attempt, even t
 
 The comment requests are independent, so in the next task you'll handle each failure separately.
 
-### Task 8 – Implement article loading from an unstable network
+### Task – Implement article loading from an unstable network
 
-Open the `desktop-client/src/jvmMain/kotlin/org/example/articles/tasks/Task6Exceptions.kt` file again.
+Open the `desktop-client/src/jvmMain/.../articles/tasks/Task6Exceptions.kt` file again.
 It contains the following `observeArticlesUnstable()` function:
 
 ```kotlin
@@ -335,7 +335,7 @@ The simulated failures are random, so a loading attempt can also complete withou
 
 ### Test your implementation
 
-Run the tests in the `desktop-client/src/jvmTest/kotlin/org/example/articles/tasks/Task6ExceptionsKtTest.kt` file.
+Run the tests in the `desktop-client/src/jvmTest/.../articles/tasks/Task6ExceptionsKtTest.kt` file.
 
 The tests use the Turbine library to collect the flow and check that the `observeArticlesUnstable()` function:
 

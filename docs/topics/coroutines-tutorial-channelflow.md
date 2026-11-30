@@ -39,9 +39,9 @@ fun messageFlow(): Flow<String> = channelFlow {
 
 Because the child coroutines run concurrently, the order in which the collector receives their values isn't guaranteed.
 
-### Task 6 – Implement concurrent progress reporting
+### Task – Implement concurrent progress reporting
 
-Open the `desktop-client/src/jvmMain/kotlin/org/example/articles/tasks/Task5AsyncProgress.kt` file.
+Open the `desktop-client/src/jvmMain/.../articles/tasks/Task5AsyncProgress.kt` file.
 It contains the `observeArticlesConcurrently()` function with a `TODO()` placeholder:
 
 ```kotlin
@@ -140,7 +140,7 @@ It returns a `Duration`, so you can compare it directly with `ArticlesFakeDataRe
 
 To verify that the elapsed time doesn't exceed the expected upper bound, use the [`assertTrue()`](https://kotlinlang.org/api/core/kotlin-test/kotlin.test/assert-true.html) function.
 
-Open the `desktop-client/src/jvmTest/kotlin/org/example/articles/exercises/AsyncProgressTurbineTest.kt` file.
+Open the `desktop-client/src/jvmTest/.../articles/exercises/AsyncProgressTurbineTest.kt` file.
 It contains the following test functions with `TODO()` placeholders:
 
 ```kotlin
@@ -240,8 +240,8 @@ fun `test observeArticlesConcurrently Duration`() = runTest {
 
 ### Test your implementation
 
-If you completed the optional test-writing exercise, run the tests in the `desktop-client/src/jvmTest/kotlin/org/example/articles/exercises/AsyncProgressTurbineTest.kt` file.
-Otherwise, run the tests in the `desktop-client/src/jvmTest/kotlin/org/example/articles/tasks/Task5AsyncProgressKtTest.kt` file.
+If you completed the optional test-writing exercise, run the tests in the `desktop-client/src/jvmTest/.../articles/exercises/AsyncProgressTurbineTest.kt` file.
+Otherwise, run the tests in the `desktop-client/src/jvmTest/.../articles/tasks/Task5AsyncProgressKtTest.kt` file.
 
 The tests use the Turbine library to collect the flow and check that the `observeArticlesConcurrently()` function:
 
