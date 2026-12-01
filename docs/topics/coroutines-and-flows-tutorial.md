@@ -28,7 +28,7 @@ To implement these loading strategies, you'll progress through the following ste
 </p>
 
 > If you're looking for a beginner-friendly video course, watch the [Kotlin Coroutines: Full 4-Hour Course](https://www.youtube.com/watch?v=2kkvXR-J45E) by Sebastian Aigner.
-> It covers many of the same topics as this tutorial and uses the same accompanying project for several examples and exercises.
+> It covers many of the same topics as this tutorial and uses the same accompanying project.
 > 
 {style="tip"}
 
@@ -44,7 +44,7 @@ Complete the following before starting the tutorial:
    https://github.com/kotlin-hands-on/intro-coroutines-flows
    ```
   
-4. Check out the `main` branch, which contains some unfinished tasks.
+4. Check out the `main` branch, which contains the unfinished tasks.
 
 ### Explore the project
 
@@ -97,6 +97,6 @@ In the first part of the tutorial, you'll learn about blocking network calls and
 
 <list id="tour-nav">
   <li>
-    <a as="button" href="coroutines-tutorial-blocking-requests.md" mode="classic" icon="arrow-right" icon-position="right">Next step</a>
+    <a as="button" href="coroutines-tutorial-blocking-requests.md" mode="classic" icon="arrow-right" icon-position="right">Start</a>
   </li>
 </list>

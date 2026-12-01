@@ -127,13 +127,16 @@ Next, select **NON_CANCELABLE**, click **Load comments**, and click **Cancel** a
 
 The application still cancels the parent loading coroutine.
 However, the coroutines started with `GlobalScope.async()` aren't its children, so cancellation doesn't propagate to them.
-As a result, they continue requesting comments after the parent loading coroutine has been canceled:
+As a result, they continue requesting comments after the parent loading coroutine has been canceled, wasting resources in the process:
 
 ![Console output showing that coroutines started in GlobalScope continue sending comment requests after cancellation](globalscope-cancel.png){width="700"}
 
 ### Test your implementation
 
 Run the tests in the `desktop-client/src/jvmTest/.../articles/tasks/Task3StructuredConcurrencyKtTest.kt` file.
+
+In IntelliJ IDEA, you can do this by clicking the **Run** icon in the gutter next to the test class declaration.
+For more information, see [Run tests](https://www.jetbrains.com/help/idea/performing-tests.html).
 
 The tests verify that the `loadArticlesNonCancelable()` function returns the expected `Article` objects when loading completes.
 They also verify that the `loadArticlesConcurrently()` function reacts to cancellation.

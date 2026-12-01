@@ -142,9 +142,9 @@ private val loadingScope =
 ```
 
 Each loading attempt runs in a coroutine whose `Job` is a child of this `Job`.
-The exception from the loading coroutine propagates to this `Job` and cancels it.
+The `NetworkException` from the first unsuccessful response propagates to the parent `Job`, canceling it.
 
-If you click **Load comments** again, the application can't run another loading attempt because the `Job` is already canceled.
+If you click **Load comments** again, the application can't run another loading attempt in `loadingScope` because its `Job` is already canceled.
 
 ### Task – Implement independent loading attempts
 
