@@ -272,7 +272,7 @@ Keep the `getArticleInfoListUnstable()` call outside the `try` block so that any
 
 #### Tip for article loading from an unstable network {initial-collapse-state="collapsed" collapsible="true" id="unstable-loading-tip"}
 
-Adapt the `channelFlow()` structure of the `observeArticlesConcurrently()` function in the `Task5AsyncProgress.kt` file.
+Adapt the `channelFlow()` structure of the `observeArticlesConcurrently()` function in the `desktop-client/src/jvmMain/.../articles/tasks/Task5AsyncProgress.kt` file.
 In each child coroutine, use a `try` block for the `getCommentsUnstable()` call and a `catch` block for the `NetworkException`:
 
 ```kotlin
