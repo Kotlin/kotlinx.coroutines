@@ -9,12 +9,6 @@ import org.jetbrains.kotlin.gradle.targets.js.yarn.*
 import java.net.*
 
 /**
- * Enabled via environment variable, so that it can be reliably accessed from any piece of the build script,
- * including buildSrc within TeamCity CI.
- */
-private val cacheRedirectorEnabled = System.getenv("CACHE_REDIRECTOR")?.toBoolean() == true
-
-/**
  *  The list of repositories supported by cache redirector should be synced with the list at https://cache-redirector.jetbrains.com/redirects_generated.html
  *  To add a repository to the list create an issue in ADM project (example issue https://youtrack.jetbrains.com/issue/IJI-149)
  */
@@ -85,13 +79,11 @@ private fun Project.checkRedirectUrl(url: URI, containerName: String): URI {
             " Check buildSrc/src/main/kotlin/CacheRedirector.kt for details."
         logger.warn("WARNING - $msg\n$details")
     }
-    return if (cacheRedirectorEnabled) redirected ?: url else url
+    return redirected ?: url
 }
 
 private fun Project.checkRedirect(repositories: RepositoryHandler, containerName: String) {
-    if (cacheRedirectorEnabled) {
-        logger.info("Redirecting repositories for $containerName")
-    }
+    logger.info("Redirecting repositories for $containerName")
     for (repository in repositories) {
         when (repository) {
             is MavenArtifactRepository -> repository.url = checkRedirectUrl(repository.url, containerName)
@@ -102,26 +94,22 @@ private fun Project.checkRedirect(repositories: RepositoryHandler, containerName
 
 @Suppress("DEPRECATION", "DEPRECATION_ERROR") // KT-68597, KT-68597
 private fun Project.configureYarnRedirects() {
-    if (CacheRedirector.isEnabled) {
-        plugins.withType(YarnPlugin::class) {
-            extensions.configure(YarnRootEnvSpec::class.java) {
-                // no API to modify the value in-place keeping it lazy: https://github.com/gradle/gradle/issues/27227
-                downloadBaseUrl.orNull?.let {
-                    downloadBaseUrl = CacheRedirector.maybeRedirect(it)
-                }
+    plugins.withType(YarnPlugin::class) {
+        extensions.configure(YarnRootEnvSpec::class.java) {
+            // no API to modify the value in-place keeping it lazy: https://github.com/gradle/gradle/issues/27227
+            downloadBaseUrl.orNull?.let {
+                downloadBaseUrl = CacheRedirector.maybeRedirect(it)
             }
         }
     }
 }
 
 private fun Project.configureNodeJsRedirects() {
-    if (CacheRedirector.isEnabled) {
-        plugins.withType(NodeJsPlugin::class) {
-            extensions.configure(NodeJsEnvSpec::class.java) {
-                // no API to modify the value in-place keeping it lazy: https://github.com/gradle/gradle/issues/27227
-                downloadBaseUrl.orNull?.let {
-                    downloadBaseUrl = CacheRedirector.maybeRedirect(it)
-                }
+    plugins.withType(NodeJsPlugin::class) {
+        extensions.configure(NodeJsEnvSpec::class.java) {
+            // no API to modify the value in-place keeping it lazy: https://github.com/gradle/gradle/issues/27227
+            downloadBaseUrl.orNull?.let {
+                downloadBaseUrl = CacheRedirector.maybeRedirect(it)
             }
         }
     }
@@ -155,10 +143,6 @@ object CacheRedirector {
 
     @JvmStatic
     fun maybeRedirect(url: String): String {
-        if (!cacheRedirectorEnabled) return url
         return URI(url).maybeRedirect()?.toString() ?: url
     }
-
-    @JvmStatic
-    val isEnabled get() = cacheRedirectorEnabled
 }
