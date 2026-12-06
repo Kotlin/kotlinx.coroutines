@@ -76,17 +76,22 @@ public class TestCoroutineScheduler : AbstractCoroutineContextElement(TestCorout
             sendDispatchEvent(context)
             DisposableHandle {
                 synchronized(lock) {
-                    events.remove(event)
+                    val _ = events.remove(event)
                 }
             }
         }
     }
 
     /**
+     * Runs the next enqueued task, advancing the virtual time to the time of its scheduled awakening.
+     */
+    internal fun tryRunNextTask(): Boolean = tryRunNextTaskUnless { false }
+
+    /**
      * Runs the next enqueued task, advancing the virtual time to the time of its scheduled awakening,
      * unless [condition] holds.
      */
-    internal fun tryRunNextTaskUnless(condition: () -> Boolean): Boolean {
+    private fun tryRunNextTaskUnless(condition: () -> Boolean): Boolean {
         val event = synchronized(lock) {
             if (condition()) return false
             val event = events.removeFirstOrNull() ?: return false
@@ -183,9 +188,10 @@ public class TestCoroutineScheduler : AbstractCoroutineContextElement(TestCorout
      * [context] is the context in which the task will be dispatched.
      */
     internal fun sendDispatchEvent(context: CoroutineContext) {
-        dispatchEvents.trySend(Unit)
-        if (context[BackgroundWork] !== BackgroundWork)
-            dispatchEventsForeground.trySend(Unit)
+        val _ = dispatchEvents.trySend(Unit)
+        if (context[BackgroundWork] !== BackgroundWork) {
+            val _ = dispatchEventsForeground.trySend(Unit)
+        }
     }
 
     /**

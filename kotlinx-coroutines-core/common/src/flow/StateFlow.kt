@@ -80,7 +80,7 @@ import kotlin.coroutines.*
  *
  * Use [SharedFlow] when you need a [StateFlow] with tweaks in its behavior such as extra buffering, replaying more
  * values, or omitting the initial value.
- * 
+ *
  * ### StateFlow vs ConflatedBroadcastChannel
  *
  * Conceptually, state flow is similar to [ConflatedBroadcastChannel]
@@ -117,7 +117,7 @@ import kotlin.coroutines.*
  * Application of [flowOn][Flow.flowOn], [conflate][Flow.conflate],
  * [buffer] with [CONFLATED][Channel.CONFLATED] or [RENDEZVOUS][Channel.RENDEZVOUS] capacity,
  * [distinctUntilChanged][Flow.distinctUntilChanged], or [cancellable] operators to a state flow has no effect.
- * 
+ *
  * ### Implementation notes
  *
  * State flow implementation is optimized for memory consumption and allocation-freedom. It uses a lock to ensure
@@ -133,6 +133,15 @@ import kotlin.coroutines.*
  */
 @OptIn(ExperimentalSubclassOptIn::class)
 @SubclassOptInRequired(ExperimentalForInheritanceCoroutinesApi::class)
+@Suppress("EXPOSED_NOT_EXPORTED_SUPER_INTERFACE_WARNING")
+// The super interface (SharedFlow) is not exported, so it is omitted from the generated TypeScript.
+// See ^KT-83009: this is dangerous when JS/TS code implements such an interface
+// and passes the object back to Kotlin, because the inherited (non-exported) members are missing at runtime.
+// StateFlow is not affected: it is not stable for inheritance (see `@SubclassOptInRequired` above) and is not
+// supposed to be implemented outside of kotlinx.coroutines. All instances are created on the Kotlin side
+// (e.g. via the `MutableStateFlow()` constructor function), so they always implement every inherited member.
+// The same is relevant for the MutableStateFlow interface.
+@JsOptionalExport(couldBeConvertedToExplicitExport = true)
 public interface StateFlow<out T> : SharedFlow<T> {
     /**
      * The current value of this state flow.
@@ -156,6 +165,8 @@ public interface StateFlow<out T> : SharedFlow<T> {
  */
 @OptIn(ExperimentalSubclassOptIn::class)
 @SubclassOptInRequired(ExperimentalForInheritanceCoroutinesApi::class)
+@Suppress("EXPOSED_NOT_EXPORTED_SUPER_INTERFACE_WARNING")
+@JsOptionalExport(couldBeConvertedToExplicitExport = true)
 public interface MutableStateFlow<T> : StateFlow<T>, MutableSharedFlow<T> {
     /**
      * The current value of this state flow.
@@ -184,7 +195,6 @@ public interface MutableStateFlow<T> : StateFlow<T>, MutableSharedFlow<T> {
 /**
  * Creates a [MutableStateFlow] with the given initial [value].
  */
-@Suppress("FunctionName")
 public fun <T> MutableStateFlow(value: T): MutableStateFlow<T> = StateFlowImpl(value ?: NULL)
 
 // ------------------------------------ Update methods ------------------------------------
@@ -331,7 +341,10 @@ private class StateFlowImpl<T>(
 
     public override var value: T
         get() = NULL.unbox(_state.value)
-        set(value) { updateState(null, value ?: NULL) }
+        set(value) {
+            // Always `true` on `expectedState = null`
+            val _ = updateState(null, value ?: NULL)
+        }
 
     override fun compareAndSet(expect: T, update: T): Boolean =
         updateState(expect ?: NULL, update ?: NULL)

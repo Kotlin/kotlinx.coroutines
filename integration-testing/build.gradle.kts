@@ -21,60 +21,15 @@ buildscript {
         return !buildSnapshotTrain.isNullOrEmpty()
     }
 
-    val firstPartyDependencies = listOf(
-        "kotlin",
-        "atomicfu",
-    )
-
-    fun checkIsSnapshotVersion(): Boolean {
-        var usingSnapshotVersion = checkIsSnapshotTrainProperty()
-        for (key in firstPartyDependencies) {
-            val value = providers.gradleProperty("${key}_version").orNull
-                ?.takeIf { it.endsWith("-SNAPSHOT") }
-                ?: continue
-            println("NOTE: USING SNAPSHOT VERSION: $key=$value")
-            usingSnapshotVersion = true
-        }
-        return usingSnapshotVersion
-    }
-
-    val usingSnapshotVersion = checkIsSnapshotVersion()
     val hasSnapshotTrainProperty = checkIsSnapshotTrainProperty()
-    val kotlinRepoUrl = providers.gradleProperty("kotlin_repo_url").orNull
 
     extra.apply {
-        set("using_snapshot_version", usingSnapshotVersion)
         set("build_snapshot_train", hasSnapshotTrainProperty)
-    }
-
-    if (usingSnapshotVersion) {
-        repositories {
-            mavenLocal()
-            maven("https://redirector.kotlinlang.org/maven/dev")
-            if (!kotlinRepoUrl.isNullOrBlank()) {
-                maven(kotlinRepoUrl)
-            }
-        }
-
     }
 }
 
 plugins {
     id("org.jetbrains.kotlin.jvm") version extra["kotlin_version"].toString()
-}
-
-allprojects {
-    repositories {
-        val kotlinRepoUrl = providers.gradleProperty("kotlin_repo_url").orNull
-        if (!kotlinRepoUrl.isNullOrBlank()) {
-            maven(kotlinRepoUrl)
-        }
-        google()
-        mavenCentral()
-        maven("https://redirector.kotlinlang.org/maven/dev")
-        mavenLocal()
-        maven(rootProject.layout.projectDirectory.dir("../build/build-local-repository/"))
-    }
 }
 
 java {

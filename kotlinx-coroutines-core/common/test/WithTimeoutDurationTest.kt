@@ -13,7 +13,7 @@ class WithTimeoutDurationTest : TestBase() {
     @Test
     fun testBasicNoSuspend() = runTest {
         expect(1)
-        val result = withTimeout(10.seconds) {
+        val result = withTimeout(1.milliseconds) {
             expect(2)
             "OK"
         }
@@ -62,17 +62,16 @@ class WithTimeoutDurationTest : TestBase() {
         finish(8)
     }
 
-
     /**
      * Tests that a 100% CPU-consuming loop will react on timeout if it has yields.
      */
     @Test
-    fun testYieldBlockingWithTimeout() = runTest(
-            expected = { it is CancellationException }
-    ) {
-        withTimeout(100.milliseconds) {
-            while (true) {
-                yield()
+    fun testYieldBlockingWithTimeout() = runTest {
+        assertFailsWith<TimeoutCancellationException> {
+            withTimeout(100.milliseconds) {
+                while (true) {
+                    yield()
+                }
             }
         }
     }
@@ -81,7 +80,7 @@ class WithTimeoutDurationTest : TestBase() {
      * Tests that [withTimeout] waits for children coroutines to complete.
      */
     @Test
-    fun testWithTimeoutChildWait() = runTest {
+    fun testWithTimeoutChildWait() = withVirtualTime {
         expect(1)
         withTimeout(100.milliseconds) {
             expect(2)
@@ -98,99 +97,83 @@ class WithTimeoutDurationTest : TestBase() {
     @Test
     fun testBadClass() = runTest {
         val bad = BadClass()
-        val result = withTimeout(100.milliseconds) {
+        val result = withTimeout(1.milliseconds) {
             bad
         }
         assertSame(bad, result)
     }
 
-    class BadClass {
-        override fun equals(other: Any?): Boolean = error("Should not be called")
-        override fun hashCode(): Int = error("Should not be called")
-        override fun toString(): String = error("Should not be called")
-    }
-
     @Test
     fun testExceptionOnTimeout() = runTest {
         expect(1)
-        try {
+        val e = assertFailsWith<TimeoutCancellationException> {
             withTimeout(100.milliseconds) {
                 expect(2)
                 delay(1000.milliseconds)
                 expectUnreached()
-                "OK"
             }
-        } catch (e: CancellationException) {
-            assertEquals("Timed out waiting for 100 ms", e.message)
-            finish(3)
         }
+        assertEquals("Timed out waiting for 100 ms", e.message)
+        finish(3)
     }
 
     @Test
-    fun testSuppressExceptionWithResult() = runTest(
-            expected = { it is CancellationException }
-    ) {
+    fun testSuppressExceptionWithResult() = runTest {
         expect(1)
-        withTimeout(100.milliseconds) {
-            expect(2)
-            try {
-                delay(1000.milliseconds)
-            } catch (_: CancellationException) {
-                finish(3)
+        // Assert that withTimeout fails
+        // even if the block catches the cancellation and returns a result.
+        assertFailsWith<TimeoutCancellationException> {
+            withTimeout(100.milliseconds) {
+                expect(2)
+                assertFailsWith<TimeoutCancellationException> {
+                    expect(3)
+                    delay(1000.milliseconds)
+                    expectUnreached()
+                }
+                finish(4)
+                "OK"
             }
-            "OK"
         }
-        expectUnreached()
     }
 
     @Test
     fun testSuppressExceptionWithAnotherException() = runTest {
         expect(1)
-        try {
+        assertFailsWith<TestException> {
             withTimeout(100.milliseconds) {
                 expect(2)
-                try {
+                assertFailsWith<TimeoutCancellationException> {
                     delay(1000.milliseconds)
-                } catch (_: CancellationException) {
-                    expect(3)
-                    throw TestException()
                 }
-                expectUnreached()
-                "OK"
+                expect(3)
+                throw TestException()
             }
-            expectUnreached()
-        } catch (_: TestException) {
-            finish(4)
         }
+        finish(4)
     }
 
     @Test
     fun testNegativeTimeout() = runTest {
-        expect(1)
-        try {
+        var e = assertFailsWith<TimeoutCancellationException> {
             withTimeout((-1).milliseconds) {
                 expectUnreached()
-                "OK"
             }
-        } catch (e: TimeoutCancellationException) {
-            assertEquals("Timed out immediately", e.message)
-            finish(2)
         }
+        assertEquals("Timed out immediately", e.message)
+        e = assertFailsWith<TimeoutCancellationException> {
+            withTimeout(0.milliseconds) {
+                expectUnreached()
+            }
+        }
+        assertEquals("Timed out immediately", e.message)
     }
 
     @Test
     fun testExceptionFromWithinTimeout() = runTest {
-        expect(1)
-        @Suppress("UNREACHABLE_CODE")
-        try {
-            expect(2)
-            withTimeout(1.seconds) {
-                expect(3)
+        assertFailsWith<TestException> {
+            withTimeout(1.milliseconds) {
                 throw TestException()
             }
-            expectUnreached()
-        } catch (_: TestException) {
-            finish(4)
         }
     }
 
@@ -207,5 +190,18 @@ class WithTimeoutDurationTest : TestBase() {
         assertTrue(timeoutJob.isCompleted)
         assertFalse(timeoutJob.isActive)
         assertFalse(timeoutJob.isCancelled)
+    }
+
+    @Test
+    fun testTimeoutCancellationExceptionIncludesCoroutineName() = runTest {
+        val exception = assertFailsWith<TimeoutCancellationException> {
+            withContext(CoroutineName("waiting for x")) {
+                withTimeout(1.milliseconds) {
+                    awaitCancellation()
+                }
+            }
+        }
+        assertTrue(exception.message!!.contains("waiting for x"))
+        assertTrue(exception.message!!.contains("Timed out waiting", ignoreCase = true))
     }
 }

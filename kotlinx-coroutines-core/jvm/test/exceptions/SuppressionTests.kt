@@ -13,7 +13,7 @@ class SuppressionTests : TestBase() {
     @Test
     fun testNotificationsWithException() = runTest {
         expect(1)
-        val coroutineContext = currentCoroutineContext() + NonCancellable // workaround for KT-22984
+        val coroutineContext = currentCoroutineContext() + SupervisorJob() // workaround for KT-22984
         val coroutine = object : AbstractCoroutine<String>(coroutineContext, true, false) {
             override fun onStart() {
                 expect(3)
@@ -36,13 +36,13 @@ class SuppressionTests : TestBase() {
             }
         }
 
-        coroutine.invokeOnCompletion(onCancelling = true) {
+        val _ = coroutine.invokeOnCompletion(onCancelling = true) {
             assertIs<ArithmeticException>(it)
             assertTrue(it.suppressed.isEmpty())
             expect(6)
         }
 
-        coroutine.invokeOnCompletion {
+        val _ = coroutine.invokeOnCompletion {
             assertIs<ArithmeticException>(it)
             checkException<IOException>(it.suppressed[0])
             expect(9)

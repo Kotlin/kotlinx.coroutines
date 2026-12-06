@@ -8,8 +8,8 @@ import java.util.concurrent.CancellationException
 import kotlinx.coroutines.testing.CountDownLatch
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.*
+import kotlin.time.Duration.Companion.minutes
 
 class ListenableFutureTest : TestBase() {
     @BeforeTest
@@ -18,22 +18,22 @@ class ListenableFutureTest : TestBase() {
     }
 
     @Test
-    fun testSimpleAwait() {
+    fun testSimpleConsume() {
         val service = MoreExecutors.listeningDecorator(ForkJoinPool.commonPool())
         val future = GlobalScope.future {
-            service.submit(Callable<String> {
+            service.submit(Callable {
                 "O"
-            }).await() + "K"
+            }).consume() + "K"
         }
         assertEquals("OK", future.get())
     }
 
     @Test
-    fun testAwaitWithContext() = runTest {
+    fun testConsumeWithContext() = runTest {
         val future = SettableFuture.create<Int>()
         val deferred = async {
             withContext(Dispatchers.Default) {
-                future.await()
+                future.consume()
             }
         }
 
@@ -42,17 +42,18 @@ class ListenableFutureTest : TestBase() {
     }
 
     @Test
-    fun testAwaitWithCancellation() = runTest(expected = {it is TestCancellationException}) {
+    fun testConsumeWithCancellation() = runTest {
         val future = SettableFuture.create<Int>()
         val deferred = async {
             withContext(Dispatchers.Default) {
-                future.await()
+                future.consume()
             }
         }
 
         deferred.cancel(TestCancellationException())
-        deferred.await() // throws TCE
-        expectUnreached()
+        assertFailsWith<TestCancellationException> {
+            deferred.await()
+        }
     }
 
     @Test
@@ -60,7 +61,7 @@ class ListenableFutureTest : TestBase() {
         val toAwait = SettableFuture.create<String>()
         toAwait.set("O")
         val future = GlobalScope.future {
-            toAwait.await() + "K"
+            toAwait.consume() + "K"
         }
         assertEquals("OK", future.get())
     }
@@ -69,7 +70,7 @@ class ListenableFutureTest : TestBase() {
     fun testWaitForFuture() {
         val toAwait = SettableFuture.create<String>()
         val future = GlobalScope.future {
-            toAwait.await() + "K"
+            toAwait.consume() + "K"
         }
         assertFalse(future.isDone)
         toAwait.set("O")
@@ -82,7 +83,7 @@ class ListenableFutureTest : TestBase() {
         toAwait.setException(IllegalArgumentException("O"))
         val future = GlobalScope.future {
             try {
-                toAwait.await()
+                toAwait.consume()
             } catch (e: RuntimeException) {
                 assertIs<IllegalArgumentException>(e)
                 e.message!!
@@ -96,7 +97,7 @@ class ListenableFutureTest : TestBase() {
         val toAwait = SettableFuture.create<String>()
         val future = GlobalScope.future {
             try {
-                toAwait.await()
+                toAwait.consume()
             } catch (e: RuntimeException) {
                 assertIs<IllegalArgumentException>(e)
                 e.message!!
@@ -111,7 +112,7 @@ class ListenableFutureTest : TestBase() {
     fun testExceptionInsideCoroutine() {
         val service = MoreExecutors.listeningDecorator(ForkJoinPool.commonPool())
         val future = GlobalScope.future {
-            if (service.submit(Callable<Boolean> { true }).await()) {
+            if (service.submit(Callable { true }).consume()) {
                 throw IllegalStateException("OK")
             }
             "fail"
@@ -145,12 +146,12 @@ class ListenableFutureTest : TestBase() {
         }
         expect(3)
         val future = deferred.asListenableFuture()
-        assertEquals("OK", future.await())
+        assertEquals("OK", future.consume())
         finish(4)
     }
 
     @Test
-    fun testWaitForDeferredAsListenableFuture() = runBlocking {
+    fun testConsumeDeferredAsListenableFuture() = runBlocking {
         expect(1)
         val deferred = async {
             expect(3) // will complete later
@@ -158,7 +159,7 @@ class ListenableFutureTest : TestBase() {
         }
         expect(2)
         val future = deferred.asListenableFuture()
-        assertEquals("OK", future.await()) // await yields main thread to deferred coroutine
+        assertEquals("OK", future.consume()) // consume yields main thread to deferred coroutine
         finish(4)
     }
 
@@ -178,17 +179,15 @@ class ListenableFutureTest : TestBase() {
     }
 
     @Test
-    fun testCancellableAwait() = runBlocking {
+    fun testCancellableConsume() = runBlocking {
         expect(1)
         val toAwait = SettableFuture.create<String>()
         val job = launch(start = CoroutineStart.UNDISPATCHED) {
             expect(2)
-            try {
-                toAwait.await() // suspends
-            } catch (e: CancellationException) {
-                expect(5) // should throw cancellation exception
-                throw e
+            assertFailsWith<CancellationException> {
+                toAwait.consume() // suspends
             }
+            expect(5)
         }
         expect(3)
         job.cancel() // cancel the job
@@ -199,14 +198,13 @@ class ListenableFutureTest : TestBase() {
     }
 
     @Test
-    fun testFutureAwaitCancellationPropagatingToDeferred() = runTest {
-
+    fun testFutureConsumeCancellationPropagatingToDeferred() = runTest {
         val latch = CountDownLatch(1)
         val executor = MoreExecutors.listeningDecorator(ForkJoinPool.commonPool())
         val future = executor.submit(Callable { latch.await(); 42 })
         val deferred = async {
             expect(2)
-            future.await()
+            future.consume()
         }
         expect(1)
         yield()
@@ -221,14 +219,13 @@ class ListenableFutureTest : TestBase() {
     }
 
     @Test
-    fun testFutureAwaitCancellationPropagatingToDeferredNoInterruption() = runTest {
-
+    fun testFutureConsumeCancellationPropagatingToDeferredNoInterruption() = runTest {
         val latch = CountDownLatch(1)
         val executor = MoreExecutors.listeningDecorator(ForkJoinPool.commonPool())
         val future = executor.submit(Callable { latch.await(); 42 })
         val deferred = async {
             expect(2)
-            future.await()
+            future.consume()
         }
         expect(1)
         yield()
@@ -249,7 +246,7 @@ class ListenableFutureTest : TestBase() {
         val future = executor.submit(Callable { latch.await(); 42 })
         val deferred = async {
             expect(2)
-            future.await()
+            future.consume()
         }
         val asListenableFuture = deferred.asListenableFuture()
         expect(1)
@@ -272,7 +269,7 @@ class ListenableFutureTest : TestBase() {
         val future = executor.submit(Callable { latch.await(); 42 })
         val deferred = async {
             expect(2)
-            future.await()
+            future.consume()
         }
         val asListenableFuture = deferred.asListenableFuture()
         expect(1)
@@ -295,7 +292,7 @@ class ListenableFutureTest : TestBase() {
         val future = SettableFuture.create<Void>()
         val deferred = async {
             expect(2)
-            future.await()
+            future.consume()
         }
         val asListenableFuture = deferred.asListenableFuture()
         expect(1)
@@ -320,7 +317,7 @@ class ListenableFutureTest : TestBase() {
         expect(1)
         val deferred = async(context = Dispatchers.Unconfined) {
             try {
-                delay(Long.MAX_VALUE)
+                awaitCancellation()
             } finally {
                 expect(3) // Cancelled.
             }
@@ -338,7 +335,7 @@ class ListenableFutureTest : TestBase() {
 
     @Test
     fun testFutureCancellation() = runTest {
-        val future = awaitFutureWithCancel(true)
+        val future = awaitOrConsumeFutureWithCancel(true)
         assertTrue(future.isCancelled)
         assertFailsWith<CancellationException> { future.get() }
         finish(4)
@@ -356,14 +353,14 @@ class ListenableFutureTest : TestBase() {
             assertFailsWith<CancellationException> { asFuture.get() }
         val cause = outputCancellationException.cause
         assertNotNull(cause)
-        assertEquals(cause.message, "Foobar")
+        assertEquals("Foobar", cause.message)
         assertIs<OutOfMemoryError>(cause.cause)
-        assertEquals(cause.cause?.message, "Foobaz")
+        assertEquals("Foobaz", cause.cause?.message)
     }
 
     @Test
     fun testNoFutureCancellation() = runTest {
-        val future = awaitFutureWithCancel(false)
+        val future = awaitOrConsumeFutureWithCancel(false)
         assertFalse(future.isCancelled)
         @Suppress("BlockingMethodInNonBlockingContext")
         assertEquals(42, future.get())
@@ -371,14 +368,14 @@ class ListenableFutureTest : TestBase() {
     }
 
     @Test
-    fun testCancelledDeferredAsListenableFutureAwaitThrowsCancellation() = runTest {
+    fun testCancelledDeferredAsListenableFutureConsumeThrowsCancellation() = runTest {
         val future = Futures.immediateCancelledFuture<Int>()
         val asDeferred = future.asDeferred()
         val asDeferredAsFuture = asDeferred.asListenableFuture()
 
         assertTrue(asDeferredAsFuture.isCancelled)
         assertFailsWith<CancellationException> {
-            asDeferredAsFuture.await()
+            asDeferredAsFuture.consume()
         }
     }
 
@@ -446,11 +443,8 @@ class ListenableFutureTest : TestBase() {
         val completionException = deferred.getCompletionExceptionOrNull()!!
         assertIs<TestException>(completionException)
 
-        try {
+        assertFailsWith<TestException> {
             deferred.await()
-            expectUnreached()
-        } catch (e: Throwable) {
-            assertIs<TestException>(e)
         }
     }
 
@@ -519,15 +513,12 @@ class ListenableFutureTest : TestBase() {
     @Test
     fun testExternalCancellation() = runTest {
         val future = future(Dispatchers.Unconfined) {
-            try {
-                delay(Long.MAX_VALUE)
-                expectUnreached()
-            } catch (e: CancellationException) {
-                expect(2)
-                throw e
+            val e = assertFailsWith<CancellationException> {
+                awaitCancellation()
             }
+            expect(2)
+            throw e
         }
-
         yield()
         expect(1)
         future.cancel(true)
@@ -537,14 +528,12 @@ class ListenableFutureTest : TestBase() {
     @Test
     fun testExceptionOnExternalCancellation() = runTest(expected = {it is TestException}) {
         val result = future(Dispatchers.Unconfined) {
-            try {
+            assertFailsWith<CancellationException> {
                 expect(1)
-                delay(Long.MAX_VALUE)
-                expectUnreached()
-            } catch (_: CancellationException) {
-                expect(3)
-                throw TestException()
+                awaitCancellation()
             }
+            expect(3)
+            throw TestException()
         }
         expect(2)
         result.cancel(true)
@@ -554,16 +543,18 @@ class ListenableFutureTest : TestBase() {
     @Test
     fun testUnhandledExceptionOnExternalCancellation() = runTest {
         expect(1)
-        // No parent here (NonCancellable), so nowhere to propagate exception
-        val result = future(NonCancellable + Dispatchers.Unconfined) {
-            try {
-                delay(Long.MAX_VALUE)
-            } finally {
-                expect(2)
-                throw TestException() // this exception cannot be handled and is set to be lost.
+        // The parent is a supervisor, so nowhere to propagate exception
+        supervisorScope {
+            val result = future(Dispatchers.Unconfined) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    expect(2)
+                    throw TestException() // this exception cannot be handled and is set to be lost.
+                }
             }
+            result.cancel(true)
         }
-        result.cancel(true)
         finish(3)
     }
 
@@ -571,16 +562,18 @@ class ListenableFutureTest : TestBase() {
     @Test
     fun testCancellationExceptionOnExternalCancellation() = runTest {
         expect(1)
-        // No parent here (NonCancellable), so nowhere to propagate exception
-        val result = future(NonCancellable + Dispatchers.Unconfined) {
-            try {
-                delay(Long.MAX_VALUE)
-            } finally {
-                expect(2)
-                throw TestCancellationException() // this exception cannot be handled
+        // The parent is a supervisor, so nowhere to propagate exception
+        supervisorScope {
+            val result = future(Dispatchers.Unconfined) {
+                try {
+                    awaitCancellation()
+                } finally {
+                    expect(2)
+                    throw TestCancellationException() // this exception cannot be handled
+                }
             }
+            assertTrue(result.cancel(true))
         }
-        assertTrue(result.cancel(true))
         finish(3)
     }
 
@@ -593,13 +586,11 @@ class ListenableFutureTest : TestBase() {
         )
         val future = childSupervisorScope.future {
             expect(2)
-            try {
-                delay(Long.MAX_VALUE)
-                expectUnreached()
-            } catch (e: CancellationException) {
-                expect(4)
-                throw e
+            val e = assertFailsWith<CancellationException> {
+                awaitCancellation()
             }
+            expect(4)
+            throw e
         }
         yield()
         expect(3)
@@ -618,12 +609,14 @@ class ListenableFutureTest : TestBase() {
 
     @Test
     fun testFutureChildException() = runTest {
-        val future = future(context = NonCancellable + Dispatchers.Unconfined) {
-            val foo = async { delay(Long.MAX_VALUE); 42 }
-            val bar = async<Int> { throw TestException() }
-            foo.await() + bar.await()
+        supervisorScope {
+            val future = future(context = Dispatchers.Unconfined) {
+                val foo = async<Int> { awaitCancellation() }
+                val bar = async<Int> { throw TestException() }
+                foo.await() + bar.await()
+            }
+            future.checkFutureException<TestException>()
         }
-        future.checkFutureException<TestException>()
     }
 
     @Test
@@ -632,26 +625,27 @@ class ListenableFutureTest : TestBase() {
         val testException = TestException()
         val futureIsAllowedToFinish = CountDownLatch(1)
         // Don't propagate exception to the test and use different dispatchers as we are going to block test thread.
-        val future = future(context = NonCancellable + Dispatchers.Default) {
-            val foo = async(start = CoroutineStart.UNDISPATCHED) {
-                try {
-                    delay(Long.MAX_VALUE)
-                    42
-                } finally {
-                    futureIsAllowedToFinish.await()
-                    expect(3)
+        supervisorScope {
+            val future = future(context = Dispatchers.Default) {
+                val foo = async<Int>(start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        futureIsAllowedToFinish.await()
+                        expect(3)
+                    }
                 }
+                val bar = async<Int> { throw testException }
+                foo.await() + bar.await()
             }
-            val bar = async<Int> { throw testException }
-            foo.await() + bar.await()
+            yield()
+            expect(2)
+            futureIsAllowedToFinish.countDown()
+            // Blocking get should succeed after internal coroutine completes.
+            val thrown = assertFailsWith<ExecutionException> { future.get() }
+            expect(4)
+            assertEquals(testException, thrown.cause)
         }
-        yield()
-        expect(2)
-        futureIsAllowedToFinish.countDown()
-        // Blocking get should succeed after internal coroutine completes.
-        val thrown = assertFailsWith<ExecutionException> { future.get() }
-        expect(4)
-        assertEquals(testException, thrown.cause)
         finish(5)
     }
 
@@ -661,7 +655,7 @@ class ListenableFutureTest : TestBase() {
         expect(1)
         val future = future(context = Dispatchers.Unconfined) {
             try {
-                delay(Long.MAX_VALUE)
+                awaitCancellation()
             } finally {
                 expect(3) // Cancelled.
             }
@@ -711,13 +705,13 @@ class ListenableFutureTest : TestBase() {
     }
 
     @Suppress("SuspendFunctionOnCoroutineScope")
-    private suspend fun CoroutineScope.awaitFutureWithCancel(cancellable: Boolean): ListenableFuture<Int> {
+    private suspend fun CoroutineScope.awaitOrConsumeFutureWithCancel(doConsume: Boolean): ListenableFuture<Int> {
         val latch = CountDownLatch(1)
         val executor = MoreExecutors.listeningDecorator(ForkJoinPool.commonPool())
         val future = executor.submit(Callable { latch.await(); 42 })
         val deferred = async {
             expect(2)
-            if (cancellable) future.await()
+            if (doConsume) future.consume()
             else future.asDeferred().await()
         }
         expect(1)
@@ -729,27 +723,31 @@ class ListenableFutureTest : TestBase() {
     }
 
     @Test
-    fun testCancelledParent() = runTest({ it is CancellationException }) {
-        cancel()
-        future { expectUnreached() }
-        future(start = CoroutineStart.ATOMIC) { }
-        future(start = CoroutineStart.UNDISPATCHED) { }
+    fun testCancelledParent() = runTest {
+        expect(1)
+        launch {
+            this@launch.cancel()
+            val _ = future { expectUnreached() }
+            val _ = future(start = CoroutineStart.ATOMIC) { expect(3) }
+            val _ = future(start = CoroutineStart.UNDISPATCHED) { expect(2) }
+        }.join()
+        finish(4)
     }
 
     @OptIn(ExperimentalAtomicApi::class)
     @Test
     fun testStackOverflow() = runTest {
-        val future = SettableFuture.create<Int>()
+        val future = SettableFuture.create<Unit>()
         val completed = AtomicInt(0)
         val count = 10000
         val children = List(count) {
             launch(Dispatchers.Default) {
                 future.asDeferred().await()
-                completed.incrementAndFetch()
+                completed.increment()
             }
         }
-        future.set(1)
-        withTimeout(60_000) {
+        future.set(Unit)
+        withTimeout(1.minutes) {
             children.joinAll()
             assertEquals(count, completed.load())
         }
@@ -757,21 +755,21 @@ class ListenableFutureTest : TestBase() {
 
     @Test
     fun testFuturePropagatesExceptionToParentAfterCancellation() = runTest {
-        val throwLatch = CompletableDeferred<Boolean>()
-        val cancelLatch = CompletableDeferred<Boolean>()
+        val throwLatch = Job()
+        val cancelLatch = Job()
         val parent = Job()
         val scope = CoroutineScope(parent)
         val exception = TestException("propagated to parent")
         val future = scope.future {
-            cancelLatch.complete(true)
-            withContext(NonCancellable) {
-                throwLatch.await()
+            cancelLatch.complete()
+            nonCancellable {
+                throwLatch.join()
                 throw exception
             }
         }
-        cancelLatch.await()
+        cancelLatch.join()
         future.cancel(true)
-        throwLatch.complete(true)
+        throwLatch.complete()
         parent.join()
         assertTrue(parent.isCancelled)
         assertEquals(exception, parent.getCancellationException().cause)
@@ -784,8 +782,7 @@ class ListenableFutureTest : TestBase() {
         repeat(1000) {
             supervisorScope { // Don't propagate failures in children to parent and other children.
                 val innerFuture = SettableFuture.create<Unit>()
-                val outerFuture = async { innerFuture.await() }
-
+                val outerFuture = async { innerFuture.consume() }
                 withContext(Dispatchers.Default) {
                     launch { innerFuture.setException(TestException("can be lost")) }
                     launch { outerFuture.cancel() }

@@ -9,6 +9,7 @@ import kotlin.test.*
 import kotlin.test.assertFailsWith
 import kotlin.time.*
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
 
 class RunTestTest {
@@ -65,8 +66,7 @@ class RunTestTest {
     }) {
         runTest(timeout = 100.milliseconds) {
             withContext(Dispatchers.Default) {
-                delay(10000)
-                3
+                delay(10000.milliseconds)
             }
             fail("shouldn't be reached")
         }
@@ -86,8 +86,7 @@ class RunTestTest {
         runTest(timeout = 100.milliseconds) {
             while (true) {
                 withContext(Dispatchers.Default) {
-                    delay(10)
-                    3
+                    delay(10.milliseconds)
                 }
             }
         }
@@ -112,7 +111,10 @@ class RunTestTest {
                 assertFalse((e.message ?: "").contains(name2))
             }
         }) {
-            runTest(timeout = 10.milliseconds) {
+            // Supplying UnconfinedTestDispatcher effectively ignores yield in the runTest implementation,
+            // so that as much of the body as possible is executed before the timeout is set up.
+            // This makes this test deterministic.
+            runTest(UnconfinedTestDispatcher(), timeout = 1.nanoseconds) {
                 launch(CoroutineName(name1)) {
                     CompletableDeferred<Unit>().await()
                 }
@@ -139,8 +141,10 @@ class RunTestTest {
     }) {
         runTest(timeout = 10.milliseconds) {
             launch(start = CoroutineStart.UNDISPATCHED) {
-                withContext(NonCancellable + Dispatchers.Default) {
-                    delay(100.milliseconds)
+                nonCancellable {
+                    withContext(Dispatchers.Default) {
+                        delay(100.milliseconds)
+                    }
                 }
             }
             throw TestException("A")
@@ -173,8 +177,7 @@ class RunTestTest {
         runTest(timeout = 100.milliseconds) {
             coroutineContext[CoroutineExceptionHandler]!!.handleException(coroutineContext, TestException("A"))
             withContext(Dispatchers.Default) {
-                delay(10000)
-                3
+                delay(10000.milliseconds)
             }
             fail("shouldn't be reached")
         }
@@ -285,7 +288,7 @@ class RunTestTest {
             assertTrue(handlerCalled)
         }) {
             runTest {
-                coroutineContext.job.invokeOnCompletion {
+                val _ = coroutineContext.job.invokeOnCompletion {
                     handlerCalled = true
                 }
             }
@@ -297,7 +300,7 @@ class RunTestTest {
     fun testDoesNotCompleteGivenJob(): TestResult {
         var handlerCalled = false
         val job = Job()
-        job.invokeOnCompletion {
+        val _ = job.invokeOnCompletion {
             handlerCalled = true
         }
         return testResultMap({
@@ -314,18 +317,16 @@ class RunTestTest {
     /** Tests that, when the test body fails, the reported exceptions are suppressed. */
     @Test
     fun testSuppressedExceptions() = testResultMap({
-        try {
+        val e = assertFailsWith<TestException> {
             it()
-            fail("should not be reached")
-        } catch (e: TestException) {
-            assertEquals("w", e.message)
-            val suppressed = e.suppressedExceptions +
-                (e.suppressedExceptions.firstOrNull()?.suppressedExceptions ?: emptyList())
-            assertEquals(3, suppressed.size)
-            assertEquals("x", suppressed[0].message)
-            assertEquals("y", suppressed[1].message)
-            assertEquals("z", suppressed[2].message)
         }
+        assertEquals("w", e.message)
+        val suppressed = e.suppressedExceptions +
+            (e.suppressedExceptions.firstOrNull()?.suppressedExceptions ?: emptyList())
+        assertEquals(3, suppressed.size)
+        assertEquals("x", suppressed[0].message)
+        assertEquals("y", suppressed[1].message)
+        assertEquals("z", suppressed[2].message)
     }) {
         runTest {
             supervisorScope {
@@ -394,16 +395,14 @@ class RunTestTest {
         it.getOrThrow()
         // step 3: trying to run a test should immediately fail, even before entering the test body
         println("step 3")
-        try {
+        val e = assertFailsWith<UncaughtExceptionsBeforeTest> {
             runTest {
                 fail("unreached")
             }
-            fail("unreached")
-        } catch (e: UncaughtExceptionsBeforeTest) {
-            val cause = e.suppressedExceptions.single()
-            assertIs<TestException>(cause)
-            assertEquals("A", cause.message)
         }
+        val cause = e.suppressedExceptions.single()
+        assertIs<TestException>(cause)
+        assertEquals("A", cause.message)
         // step 4: trying to run a test again should not fail with an exception
         println("step 4")
         runTest {
@@ -421,16 +420,14 @@ class RunTestTest {
         it.getOrThrow()
         // step 6: trying to run a test should immediately fail, again
         println("step 6")
-        try {
+        val e = assertFailsWith<Exception> {
             runTest {
                 fail("unreached")
             }
-            fail("unreached")
-        } catch (e: Exception) {
-            val cause = e.suppressedExceptions.single()
-            assertIs<TestException>(cause)
-            assertEquals("B", cause.message)
         }
+        val cause = e.suppressedExceptions.single()
+        assertIs<TestException>(cause)
+        assertEquals("B", cause.message)
         // step 7: trying to run a test again should not fail with an exception, again
         println("step 7")
         runTest {
@@ -466,7 +463,6 @@ class RunTestTest {
             runTest(dispatchTimeoutMs = 100) {
                 withContext(Dispatchers.Default) {
                     delay(10.seconds)
-                    3
                 }
                 fail("shouldn't be reached")
             }
@@ -490,6 +486,26 @@ class RunTestTest {
                 job.join()
             }
             deferred.await()
+        }
+
+        /** Tests that [TestScope.backgroundScope] gets completed before [runTest] exits,
+         * even if it involves an external dispatch. */
+        @Test
+        fun testRunTestWaitsForExternalDispatchesInBackgroundTasks() = testResultMap({
+            assertFailsWith<TestException> { it() }
+        }) {
+            runTest {
+                /** [Dispatchers.Default] for a real-world delay,
+                 * [CoroutineStart.UNDISPATCHED] to avoid a race between the coroutine starting
+                 * and [backgroundScope] being cancelled. */
+                backgroundScope.launch(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+                    withContext(NonCancellable) {
+                        // A delay large enough to make sure it finishes after the main test coroutine
+                        delay(50.milliseconds)
+                    }
+                    throw TestException()
+                }
+            }
         }
 
         /** Tests that real delays can be accounted for with a large enough dispatch timeout. */

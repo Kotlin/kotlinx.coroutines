@@ -302,7 +302,7 @@ internal class CoroutineScheduler(
         if (controlState.compareAndSet(state, update)) return true
     }
 
-    private inline fun releaseCpuPermit() = controlState.addAndGet(1L shl CPU_PERMITS_SHIFT)
+    private inline fun releaseCpuPermit() { controlState.getAndAdd(1L shl CPU_PERMITS_SHIFT) }
 
     // This is used a "stop signal" for close and shutdown functions
     private val _isTerminated = atomic(false)
@@ -365,14 +365,14 @@ internal class CoroutineScheduler(
         globalCpuQueue.close()
         // Finish processing tasks from globalQueue and/or from this worker's local queue
         while (true) {
-            val task = currentWorker?.findTask(true)
+            val task = currentWorker?.findTask()
                 ?: globalCpuQueue.removeFirstOrNull()
                 ?: globalBlockingQueue.removeFirstOrNull()
                 ?: break
             runSafely(task)
         }
         // Shutdown current thread
-        currentWorker?.tryReleaseCpu(WorkerState.TERMINATED)
+        val _ = currentWorker?.tryReleaseCpu(WorkerState.TERMINATED)
         // check & cleanup state
         assert { availableCpuPermits == corePoolSize }
         parkedWorkersStack.value = 0L
@@ -416,7 +416,7 @@ internal class CoroutineScheduler(
         }
     }
 
-    fun createTask(block: Runnable, taskContext: TaskContext): Task {
+    private fun createTask(block: Runnable, taskContext: TaskContext): Task {
         val nanoTime = schedulerTimeSource.nanoTime()
         if (block is Task) {
             block.submissionTime = nanoTime
@@ -431,13 +431,13 @@ internal class CoroutineScheduler(
         if (tryUnpark()) return
         // Use state snapshot to avoid accidental thread overprovision
         if (tryCreateWorker(stateSnapshot)) return
-        tryUnpark() // Try unpark again in case there was race between permit release and parking
+        val _ = tryUnpark() // Try unpark again in case there was race between permit release and parking
     }
 
     fun signalCpuWork() {
         if (tryUnpark()) return
         if (tryCreateWorker()) return
-        tryUnpark()
+        val _ = tryUnpark()
     }
 
     private fun tryCreateWorker(state: Long = controlState.value): Boolean {
@@ -452,7 +452,9 @@ internal class CoroutineScheduler(
             val newCpuWorkers = createNewWorker()
             // If we've created the first cpu worker and corePoolSize > 1 then create
             // one more (second) cpu worker, so that stealing between them is operational
-            if (newCpuWorkers == 1 && corePoolSize > 1) createNewWorker()
+            if (newCpuWorkers == 1 && corePoolSize > 1) {
+                val _ = createNewWorker()
+            }
             if (newCpuWorkers > 0) return true
         }
         return false
@@ -514,7 +516,6 @@ internal class CoroutineScheduler(
         if (!task.isBlocking && state === WorkerState.BLOCKING) {
             return task
         }
-        mayHaveLocalTasks = true
         return localQueue.add(task, fair = fair)
     }
 
@@ -703,21 +704,16 @@ internal class CoroutineScheduler(
 
         override fun run() = runWorker()
 
-        @JvmField
-        var mayHaveLocalTasks = false
-
         private fun runWorker() {
             var rescanned = false
             while (!isTerminated && state != WorkerState.TERMINATED) {
-                val task = findTask(mayHaveLocalTasks)
+                val task = findTask()
                 // Task found. Execute and repeat
                 if (task != null) {
                     rescanned = false
                     minDelayUntilStealableTaskNs = 0L
                     executeTask(task)
                     continue
-                } else {
-                    mayHaveLocalTasks = false
                 }
                 /*
                  * No tasks were found:
@@ -736,7 +732,7 @@ internal class CoroutineScheduler(
                         rescanned = true
                     } else {
                         rescanned = false
-                        tryReleaseCpu(WorkerState.PARKING)
+                        val _ = tryReleaseCpu(WorkerState.PARKING)
                         interrupted()
                         LockSupport.parkNanos(minDelayUntilStealableTaskNs)
                         minDelayUntilStealableTaskNs = 0L
@@ -750,7 +746,7 @@ internal class CoroutineScheduler(
                  */
                 tryPark()
             }
-            tryReleaseCpu(WorkerState.TERMINATED)
+            val _ = tryReleaseCpu(WorkerState.TERMINATED)
         }
 
         fun isIo() = state == WorkerState.BLOCKING
@@ -758,7 +754,7 @@ internal class CoroutineScheduler(
         // Counterpart to "tryUnpark"
         private fun tryPark() {
             if (!inStack()) {
-                parkedWorkersStackPush(this)
+                val _ = parkedWorkersStackPush(this)
                 return
             }
             workerCtl.value = PARKED // Update value once
@@ -776,7 +772,22 @@ internal class CoroutineScheduler(
              */
             while (inStack() && workerCtl.value == PARKED) { // Prevent spurious wakeups
                 if (isTerminated || state == WorkerState.TERMINATED) break
-                tryReleaseCpu(WorkerState.PARKING)
+                val hadCpu = tryReleaseCpu(WorkerState.PARKING)
+                if (hadCpu && !globalCpuQueue.isEmpty) {
+                    /*
+                     * Prevents the following race: consider corePoolSize = 1
+                     * - T_CPU holds the only CPU permit, scans the tasks, doesn't find anything,
+                     *   places itself on a stack
+                     * - T_CPU scans again, doesn't find anything again, a thread switch happens at tryPark()
+                     * - T_B (or several workers in BLOCKING mode) also put themselves on the stack, on top of the T_CPU
+                     * - T* (not a worker) dispatches CPU tasks, wakes up T_B
+                     * - T_B can't acquire a CPU permit, scans blocking queue, doesn't find anything, parks
+                     * - T_CPU releases the CPU permit, parks
+                     * - there are tasks in the CPU queue, but all workers are parked,
+                     *   so the scheduler won't make progress until there is another dispatch
+                     */
+                    break
+                }
                 interrupted() // Cleanup interruptions
                 park()
             }
@@ -893,10 +904,20 @@ internal class CoroutineScheduler(
                 workers.setSynchronized(lastIndex, null)
             }
             state = WorkerState.TERMINATED
+            /*
+             * At this point, worker cannot be observed by other threads (though its queue can be in the process of stealing from).
+             * It can be the case that the local queue is not empty if during the keep-alive period all workers were
+             * busy with their own work and didn't have a chance to steal any task, there are no CPU permits and local queue
+             * contains only CPU work
+             */
+            while (true) {
+                val task = localQueue.poll() ?: break
+                dispatch(task)
+            }
         }
 
-        fun findTask(mayHaveLocalTasks: Boolean): Task? {
-            if (tryAcquireCpuPermit()) return findAnyTask(mayHaveLocalTasks)
+        fun findTask(): Task? {
+            if (tryAcquireCpuPermit()) return findAnyTask()
             /*
              * If we can't acquire a CPU permit, attempt to find blocking task:
              * - Check if our queue has one (maybe mixed in with CPU tasks)
@@ -911,19 +932,15 @@ internal class CoroutineScheduler(
                 ?: trySteal(STEAL_BLOCKING_ONLY)
         }
 
-        private fun findAnyTask(scanLocalQueue: Boolean): Task? {
+        private fun findAnyTask(): Task? {
             /*
              * Anti-starvation mechanism: probabilistically poll either local
              * or global queue to ensure progress for both external and internal tasks.
              */
-            if (scanLocalQueue) {
-                val globalFirst = nextInt(2 * corePoolSize) == 0
-                if (globalFirst) pollGlobalQueues()?.let { return it }
-                localQueue.poll()?.let { return it }
-                if (!globalFirst) pollGlobalQueues()?.let { return it }
-            } else {
-                pollGlobalQueues()?.let { return it }
-            }
+            val globalFirst = nextInt(2 * corePoolSize) == 0
+            if (globalFirst) pollGlobalQueues()?.let { return it }
+            localQueue.poll()?.let { return it }
+            if (!globalFirst) pollGlobalQueues()?.let { return it }
             return trySteal(STEAL_ANY)
         }
 

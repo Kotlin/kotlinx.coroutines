@@ -14,7 +14,7 @@ class WithTimeoutOrNullDurationTest : TestBase() {
     @Test
     fun testBasicNoSuspend() = runTest {
         expect(1)
-        val result = withTimeoutOrNull(10.seconds) {
+        val result = withTimeoutOrNull(1.milliseconds) {
             expect(2)
             "OK"
         }
@@ -39,7 +39,7 @@ class WithTimeoutOrNullDurationTest : TestBase() {
     }
 
     /**
-     * Tests property dispatching of `withTimeoutOrNull` blocks
+     * Tests proper dispatching of `withTimeoutOrNull` blocks
      */
     @Test
     fun testDispatch() = runTest {
@@ -68,14 +68,12 @@ class WithTimeoutOrNullDurationTest : TestBase() {
      */
     @Test
     fun testYieldBlockingWithTimeout() = runTest {
-        expect(1)
         val result = withTimeoutOrNull(100.milliseconds) {
             while (true) {
                 yield()
             }
         }
         assertNull(result)
-        finish(2)
     }
 
     @Test
@@ -88,73 +86,41 @@ class WithTimeoutOrNullDurationTest : TestBase() {
     }
 
     @Test
-    fun testThrowException() = runTest(expected = {it is AssertionError}) {
-        withTimeoutOrNull<Unit>(Duration.INFINITE) {
-            throw AssertionError()
-        }
-    }
-
-    @Test
-    fun testInnerTimeout() = runTest(
-        expected = { it is CancellationException }
-    ) {
-        withTimeoutOrNull(1000.milliseconds) {
-            withTimeout(10.milliseconds) {
-                while (true) {
-                    yield()
+    fun testInnerTimeout() = withVirtualTime {
+        assertFailsWith<TimeoutCancellationException> {
+            withTimeoutOrNull(1000.milliseconds) {
+                withTimeout(10.milliseconds) {
+                    awaitCancellation()
                 }
             }
-            @Suppress("UNREACHABLE_CODE")
-            expectUnreached() // will timeout
         }
-        expectUnreached() // will timeout
+        finish(1)
     }
 
     @Test
-    fun testNestedTimeout() = runTest(expected = { it is TimeoutCancellationException }) {
-        withTimeoutOrNull(Duration.INFINITE) {
-            // Exception from this withTimeout is not suppressed by withTimeoutOrNull
-            withTimeout(10.milliseconds) {
-                delay(Duration.INFINITE)
-                1
-            }
-        }
-
-        expectUnreached()
-    }
-
-    @Test
-    fun testOuterTimeout() = runTest {
-        if (isJavaAndWindows) return@runTest
+    fun testOuterTimeout() = withVirtualTime {
         var counter = 0
         val result = withTimeoutOrNull(320.milliseconds) {
             while (true) {
                 val inner = withTimeoutOrNull(150.milliseconds) {
-                    while (true) {
-                        yield()
-                    }
+                    awaitCancellation()
                 }
                 assertNull(inner)
                 counter++
             }
         }
         assertNull(result)
-        check(counter in 1..2) {"Executed: $counter times"}
+        assertEquals(2, counter)
+        finish(1)
     }
 
     @Test
     fun testBadClass() = runTest {
         val bad = BadClass()
-        val result = withTimeoutOrNull(100.milliseconds) {
+        val result = withTimeoutOrNull(1.milliseconds) {
             bad
         }
         assertSame(bad, result)
-    }
-
-    class BadClass {
-        override fun equals(other: Any?): Boolean = error("Should not be called")
-        override fun hashCode(): Int = error("Should not be called")
-        override fun toString(): String = error("Should not be called")
     }
 
     @Test
@@ -164,7 +130,6 @@ class WithTimeoutOrNullDurationTest : TestBase() {
             expect(2)
             delay(1000.milliseconds)
             expectUnreached()
-            "OK"
         }
         assertNull(result)
         finish(3)
@@ -173,68 +138,56 @@ class WithTimeoutOrNullDurationTest : TestBase() {
     @Test
     fun testSuppressExceptionWithResult() = runTest {
         expect(1)
+        // Assert that withTimeoutOrNull returns null
+        // even if the block catches the cancellation and returns a result.
         val result = withTimeoutOrNull(100.milliseconds) {
             expect(2)
-            try {
-                delay(1000.milliseconds)
-            } catch (_: CancellationException) {
+            assertFailsWith<TimeoutCancellationException> {
                 expect(3)
+                delay(1000.milliseconds)
+                expectUnreached()
             }
+            expect(4)
             "OK"
         }
         assertNull(result)
-        finish(4)
+        finish(5)
     }
 
     @Test
     fun testSuppressExceptionWithAnotherException() = runTest {
         expect(1)
-        try {
+        assertFailsWith<TestException> {
             withTimeoutOrNull(100.milliseconds) {
                 expect(2)
-                try {
+                assertFailsWith<TimeoutCancellationException> {
                     delay(1000.milliseconds)
-                } catch (_: CancellationException) {
-                    expect(3)
-                    throw TestException()
                 }
-                expectUnreached()
-                "OK"
+                expect(3)
+                throw TestException()
             }
-            expectUnreached()
-        } catch (_: TestException) {
-            // catches TestException
-            finish(4)
-
         }
+        finish(4)
     }
 
     @Test
     fun testNegativeTimeout() = runTest {
-        expect(1)
         var result = withTimeoutOrNull((-1).milliseconds) {
             expectUnreached()
         }
         assertNull(result)
-        result = withTimeoutOrNull(0.milliseconds) {
+        result = withTimeoutOrNull(Duration.ZERO) {
             expectUnreached()
         }
         assertNull(result)
-        finish(2)
     }
 
     @Test
     fun testExceptionFromWithinTimeout() = runTest {
-        expect(1)
-        try {
-            expect(2)
-            withTimeoutOrNull<Unit>(1000.milliseconds) {
-                expect(3)
+        assertFailsWith<TestException> {
+            withTimeoutOrNull(1.milliseconds) {
                 throw TestException()
             }
-            expectUnreached()
-        } catch (_: TestException) {
-            finish(4)
         }
     }
 }

@@ -1,4 +1,9 @@
 pluginManagement {
+    // pluginManagement block evaluates before plugins and plugins evaluates before the top-level apply.
+    // To make sure repositories are already configured when we're applying a settings plugin,
+    // repositories.settings.gradle.kts's application is triggered from here.
+    apply(from = "./buildSrc/src/main/kotlin/repositories.settings.gradle.kts")
+
     val javafxPluginVersion = providers.gradleProperty("javafx_plugin_version").get()
     plugins {
         id("org.openjfx.javafxplugin") version javafxPluginVersion
@@ -7,25 +12,11 @@ pluginManagement {
 
     repositories {
         maven(url = "https://redirector.kotlinlang.org/maven/dokka-dev")
-        val cacheRedirectorEnabled = System.getenv("CACHE_REDIRECTOR")?.toBoolean() == true
-        if (cacheRedirectorEnabled) {
-            maven("https://cache-redirector.jetbrains.com/plugins.gradle.org/m2")
-        } else {
-            gradlePluginPortal()
-        }
-        val prop = System.getProperty("build_snapshot_train")
-        var build_snapshot_train: String by extra
-        build_snapshot_train = if (prop != null && prop != "") "true" else "false"
-        if (build_snapshot_train.toBoolean()) {
-            mavenLocal()
-        }
     }
 }
-
 plugins {
     id("org.jetbrains.kotlinx.artifacts-validator-plugin") version "0.0.2"
 }
-
 rootProject.name = "kotlinx.coroutines"
 
 fun module(path: String) {
