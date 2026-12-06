@@ -1272,12 +1272,6 @@ final inline fun <#A: kotlin/Any?> kotlinx.coroutines.internal/synchronized(kotl
 final inline fun <#A: kotlin/Any?> kotlinx.coroutines.internal/synchronizedImpl(kotlinx.coroutines.internal/SynchronizedObject, kotlin/Function0<#A>): #A // kotlinx.coroutines.internal/synchronizedImpl|synchronizedImpl(kotlinx.coroutines.internal.SynchronizedObject;kotlin.Function0<0:0>){0§<kotlin.Any?>}[0]
 
 // Targets: [js]
-abstract interface kotlinx.coroutines.channels/ChannelIteratorOptions { // kotlinx.coroutines.channels/ChannelIteratorOptions|null[0]
-    abstract val preventCancel // kotlinx.coroutines.channels/ChannelIteratorOptions.preventCancel|{}preventCancel[0]
-        abstract fun <get-preventCancel>(): kotlin/Boolean? // kotlinx.coroutines.channels/ChannelIteratorOptions.preventCancel.<get-preventCancel>|<get-preventCancel>(){}[0]
-}
-
-// Targets: [js]
 final fun (org.w3c.dom/Window).kotlinx.coroutines/asCoroutineDispatcher(): kotlinx.coroutines/CoroutineDispatcher // kotlinx.coroutines/asCoroutineDispatcher|asCoroutineDispatcher@org.w3c.dom.Window(){}[0]
 
 // Targets: [js]
