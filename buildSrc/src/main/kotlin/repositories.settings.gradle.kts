@@ -22,7 +22,7 @@ dependencyResolutionManagement {
     }
 
     fun ProviderFactory.isSnapshotTrainEnabled(): Boolean =
-        gradleProperty("idea.snapshots.enable").orNull?.toBoolean() == true
+        !gradleProperty("build_snapshot_train").orNull.isNullOrBlank()
 
     fun RepositoryHandler.configureJsRepositories() {
         val cacheRedirectorDomainPrefix = if (cacheRedirectorEnabled) "cache-redirector.jetbrains.com/" else ""
@@ -92,6 +92,7 @@ dependencyResolutionManagement {
                     }
                     filter {
                         includeVersionByRegex("org.jetbrains.kotlin", ".*", kotlinVersion)
+                        includeVersionByRegex("org.jetbrains.kotlin.*", ".*", kotlinVersion)
                     }
                 }
             }
