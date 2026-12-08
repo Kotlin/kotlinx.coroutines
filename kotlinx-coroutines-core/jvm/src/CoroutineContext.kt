@@ -233,6 +233,77 @@ internal actual class UndispatchedContinuation<in T> actual constructor(
     }
 }
 
+/**
+ * Undispatched continuations capable of handling [ThreadContextElement].
+ *
+ * Generally, the behavior of [ThreadContextElement] is ensured by calling [ThreadContextElement.updateThreadContext]
+ * when resuming a continuation and [ThreadContextElement.restoreThreadContext] when the span of code until the next
+ * suspension point is done running.
+ * See [DispatchedTask.run], but the simplified form is
+ * ```
+ * val old = contextElement.updateThreadContext()
+ * try {
+ *     cont.resume()
+ * } finally {
+ *     contextElement.restoreThreadContext(old)
+ * }
+ * ```
+ *
+ * This works well in simple scenarios.
+ * An example, with comments showing the "hidden" code running after resumption and after suspension:
+ *
+ * ```
+ * withContext(newSingleThreadContext("test") + threadLocal.asContextElement("A")) {
+ *     // val old1 = updateThreadContext()
+ *     println("Before yield()")
+ *     // restoreThreadContext(old1)
+ *     yield()
+ *     // val old2 = updateThreadContext()
+ *     println("After yield()")
+ *     // restoreThreadContext(old2)
+ * }
+ * ```
+ *
+ * Every thread sets the correct context, runs the task, and once the task is finished, restores the original state.
+ *
+ * This is usually sufficient, but some scenarios fail with such a naive strategy and require the more careful handling
+ * provided by this interface.
+ * The problem can be illustrated by the following example:
+ *
+ * ```
+ * println("Before: ${threadLocal.get()}")
+ * withContext(threadLocal.asContextElement("A")) {
+ *     // val old1 = updateThreadContext()
+ *     // restoreThreadContext(old1)
+ *     yield()
+ *     // val old2 = updateThreadContext()
+ * }
+ * println("After: ${threadLocal.get()}")
+ * // restoreThreadContext(old2)
+ * yield()
+ * ```
+ *
+ * Whenever the dispatcher does not change, [withContext] does not perform a dispatch on entering or leaving its block.
+ * Therefore, the `After` print gets executed before `restoreThreadContext(old2)` does: this is a single section
+ * uninterrupted by suspensions.
+ * As a result, `After: A` would get printed if we only implemented the [DispatchedTask.run] handling.
+ *
+ * The purpose of this interface is to restore the original context on exiting undispatched completions:
+ *
+ * ```
+ * println("Before: ${threadLocal.get()}")
+ * withContext(threadLocal.asContextElement("A")) {
+ *     // val old1 = updateThreadContext() // in withContext, on undispatched start
+ *     // restoreThreadContext(old1) // in withContext, on first suspension
+ *     yield()
+ *     // val old2 = updateThreadContext() // in DispatchedTask.run
+ * }
+ * // ThreadLocalState.clearThreadLocal() -> restoreThreadContext(old2)
+ * println("After: ${threadLocal.get()}")
+ * // (DispatchedTask.run skips restoreThreadContext: clearThreadContext() returns false)
+ * yield()
+ * ```
+ */
 internal interface WithThreadLocalState {
     fun saveThreadContext(context: CoroutineContext, oldValue: Any?)
     fun clearThreadContext(): Boolean
