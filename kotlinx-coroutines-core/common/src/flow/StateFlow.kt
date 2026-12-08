@@ -141,8 +141,7 @@ import kotlin.coroutines.*
 // supposed to be implemented outside of kotlinx.coroutines. All instances are created on the Kotlin side
 // (e.g. via the `MutableStateFlow()` constructor function), so they always implement every inherited member.
 // The same is relevant for the MutableStateFlow interface.
-// TODO: revert it when reverting 8e7e083aead461de3fcd2aa0ecdaa05ad8fb0685
-// @JsOptionalExport(couldBeConvertedToExplicitExport = true)
+@JsOptionalExport(couldBeConvertedToExplicitExport = true)
 public interface StateFlow<out T> : SharedFlow<T> {
     /**
      * The current value of this state flow.
@@ -167,8 +166,7 @@ public interface StateFlow<out T> : SharedFlow<T> {
 @OptIn(ExperimentalSubclassOptIn::class)
 @SubclassOptInRequired(ExperimentalForInheritanceCoroutinesApi::class)
 @Suppress("EXPOSED_NOT_EXPORTED_SUPER_INTERFACE_WARNING")
-// TODO: revert it when reverting 8e7e083aead461de3fcd2aa0ecdaa05ad8fb0685
-// @JsOptionalExport(couldBeConvertedToExplicitExport = true)
+@JsOptionalExport(couldBeConvertedToExplicitExport = true)
 public interface MutableStateFlow<T> : StateFlow<T>, MutableSharedFlow<T> {
     /**
      * The current value of this state flow.
