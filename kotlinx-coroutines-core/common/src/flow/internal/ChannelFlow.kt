@@ -215,7 +215,7 @@ private class UndispatchedContextCollector<T>(
 }
 
 /**
- * Efficiently computes [block](value) in the [newContext]
+ * Efficiently computes [block](value) in the [newContext].
  * Cross-reference with [ScopeCoroutine.startUndispatched] on changes.
  *
  * [newContext] must include [UndispatchedMarker].
