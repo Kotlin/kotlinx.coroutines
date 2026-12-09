@@ -171,7 +171,7 @@ internal tailrec fun CoroutineStackFrame.undispatchedCompletion(): WithThreadLoc
 }
 
 // Used by withContext when context changes, but dispatcher stays the same
-internal actual class UndispatchedCoroutine<in T>actual constructor (
+internal actual class UndispatchedCoroutine<in T> actual constructor (
     context: CoroutineContext,
     uCont: Continuation<T>,
 ) : ScopeCoroutine<T>(UndispatchedMarker.install(context), uCont),
