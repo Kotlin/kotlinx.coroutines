@@ -20,6 +20,10 @@ open class UndispatchedFlowOnBenchmark {
         filter { it % 2L != 0L }
             .map { it * it }.count()
 
+    private suspend inline fun Flow<Long>.consumeSuspending() =
+        filter { it % 2L != 0L }
+            .map { yield(); it * it }.count()
+
     @Benchmark
     fun baseline() = runBlocking<Int> {
         (0L until size).asFlow().consume()
@@ -28,6 +32,16 @@ open class UndispatchedFlowOnBenchmark {
     @Benchmark
     fun flowOn() = runBlocking<Int> {
         (0L until size).asFlow().flowOn(CoroutineName("name")).consume()
+    }
+
+    @Benchmark
+    fun baselineSuspending() = runBlocking<Int> {
+        (0L until size).asFlow().consumeSuspending()
+    }
+
+    @Benchmark
+    fun flowOnSuspending() = runBlocking<Int> {
+        (0L until size).asFlow().flowOn(CoroutineName("name")).consumeSuspending()
     }
 }
 
