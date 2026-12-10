@@ -30,7 +30,8 @@ public actual fun CoroutineScope.newCoroutineContext(context: CoroutineContext):
 }
 
 /**
- * Creates a context for coroutine builder functions that do not launch a new coroutine, e.g. [withContext].
+ * Creates a context for coroutine builder functions that launch a lexically scoped coroutine with a different context,
+ * e.g. [withContext].
  * @suppress
  */
 @InternalCoroutinesApi
@@ -45,9 +46,10 @@ public actual fun CoroutineContext.newCoroutineContext(addedContext: CoroutineCo
     // CoroutineContext.plus.
     return addedContext.fold(this) { result, element ->
         if (element !is CopyableThreadContextElement<*>) return@fold result + element // not CTCE, append normally
-        val oldElement = result[element.key] ?: return@fold result + element.copyForChild() // new CTCE, append copy
+        val oldElement = (result[element.key] as? CopyableThreadContextElement<*>)
+            ?: return@fold result + element.copyForChild() // new CTCE or overwriting non-CTCE, append copy
         // otherwise, overwrite oldElement with merged CTCE
-        result.replace(element.key, (oldElement as CopyableThreadContextElement<*>).mergeForChild(element))
+        result.replace(element.key, oldElement.mergeForChild(element))
     }
 }
 
