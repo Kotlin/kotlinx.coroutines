@@ -244,7 +244,7 @@ class ThreadContextElementTest : TestBase() {
             override fun updateThreadContext(context: CoroutineContext) {}
             override fun restoreThreadContext(context: CoroutineContext, oldState: Unit) {}
             override fun copyForChild() = CopyableElement()
-            override fun mergeForChild(overwritingElement: CoroutineContext.Element) = overwritingElement
+            override fun mergeForChild(overwritingElement: CoroutineContext.Element) = expectUnreached()
         }
         withContext(PlainElement()) {
             val outerCopyable = CopyableElement()
