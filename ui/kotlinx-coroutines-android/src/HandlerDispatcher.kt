@@ -79,14 +79,8 @@ private const val MAX_DELAY = Long.MAX_VALUE / 2 // cannot delay for too long on
 internal fun Looper.asHandler(): Handler = when {
     // There is no constructor for an async `Handler` before API 17.
     Build.VERSION.SDK_INT <= 16 -> Handler(this)
-    Build.VERSION.SDK_INT >= 28 -> Handler.createAsync(this)
-    // API 17..27 have `Handler(Looper, Callback, boolean)`: present on devices, but `@hide` (not in the public SDK).
-    else -> try {
-        Handler(this, null, true)
-    } catch (ignored: NoSuchMethodError) {
-        // Not expected on stock Android; guards against framework builds without the hidden constructor.
-        Handler(this)
-    }
+    Build.VERSION.SDK_INT >= 28 -> ApiLevelFrom28.looperAsHandler(this)
+    else -> ApiLevel17to27.looperAsHandler(this)
 }
 
 @JvmField
@@ -197,4 +191,18 @@ private fun postFrameCallback(choreographer: Choreographer, cont: CancellableCon
     choreographer.postFrameCallback { nanos ->
         with(cont) { Dispatchers.Main.resumeUndispatched(nanos) }
     }
+}
+
+private object ApiLevel17to27 {
+    // API 17..27 have `Handler(Looper, Callback, boolean)`: present on devices, but `@hide` (not in the public SDK).
+    fun looperAsHandler(looper: Looper): Handler = try {
+        Handler(looper, null, true)
+    } catch (ignored: NoSuchMethodError) {
+        // Not expected on stock Android; guards against framework builds without the hidden constructor.
+        Handler(looper)
+    }
+}
+
+private object ApiLevelFrom28 {
+    fun looperAsHandler(looper: Looper): Handler = Handler.createAsync(looper)
 }
