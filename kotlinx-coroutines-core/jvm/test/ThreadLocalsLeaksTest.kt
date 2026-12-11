@@ -10,11 +10,11 @@ import kotlin.test.*
 
 /* qwwdfsad: the test relies on System.gc() actually collecting the garbage.
  * If these tests flake on CI, first check that JDK/GC setup in not an issue.
- * Tests are pretty timing-sensitive and flake ehavily on our virtualized Windows environment */
+ * Tests are pretty timing-sensitive and flake heavily on our virtualized Windows environment */
 private const val ACTUALLY_CHECK_FOR_LEAKS = false
 
 /*
- * This is an adapted verion of test from #4296.
+ * This is an adapted version of test from #4296.
  */
 @Ignore
 class ThreadLocalCustomContinuationInterceptorTest : TestBase() {
