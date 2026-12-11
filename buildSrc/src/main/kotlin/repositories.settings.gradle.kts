@@ -21,10 +21,18 @@ dependencyResolutionManagement {
         }
     }
 
-    fun ProviderFactory.isSnapshotTrainEnabled(): Boolean =
-        gradleProperty("idea.snapshots.enable").orNull?.toBoolean() == true
+    fun RepositoryHandler.googleRepositoryWithCacheRedirect(action: MavenArtifactRepository.() -> Unit) {
+        if (cacheRedirectorEnabled) {
+            maven("https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/") { this.action() }
+        } else {
+            google { this.action() }
+        }
+    }
 
-    fun RepositoryHandler.configureJsRepositories() {
+    fun ProviderFactory.isSnapshotTrainEnabled(): Boolean =
+        !gradleProperty("build_snapshot_train").orNull.isNullOrBlank()
+
+    fun RepositoryHandler.configureWebRepositories() {
         val cacheRedirectorDomainPrefix = if (cacheRedirectorEnabled) "cache-redirector.jetbrains.com/" else ""
         ivy("https://${cacheRedirectorDomainPrefix}nodejs.org/dist/") {
             name = "Node Distributions at $url"
@@ -37,6 +45,12 @@ dependencyResolutionManagement {
             patternLayout { artifact("v[revision]/[artifact](-v[revision]).[ext]") }
             metadataSources { artifact() }
             content { includeModule("com.yarnpkg", "yarn") }
+        }
+        ivy("https://${cacheRedirectorDomainPrefix}github.com/bytecodealliance/wasmtime/releases/download") {
+            name = "Wasmtime Distributions at $url"
+            patternLayout { artifact("v[revision]/[artifact](-v[revision]-[classifier]).[ext]") }
+            metadataSources { artifact() }
+            content { includeModule("bytecodealliance.wasmtime", "wasmtime") }
         }
     }
 
@@ -60,7 +74,7 @@ dependencyResolutionManagement {
             }
         }
 
-        google {
+        googleRepositoryWithCacheRedirect {
             content {
                 includeGroupByRegex("androidx.*")
                 includeGroupByRegex("com\\.google\\.android.*")
@@ -74,7 +88,7 @@ dependencyResolutionManagement {
         gradlePortalWithCacheRedirect()
         mavenCentralWithCacheRedirect()
 
-        configureJsRepositories()
+        configureWebRepositories()
     }
 
     pluginManagement {
@@ -86,6 +100,7 @@ dependencyResolutionManagement {
                     }
                     filter {
                         includeVersionByRegex("org.jetbrains.kotlin", ".*", kotlinVersion)
+                        includeVersionByRegex("org.jetbrains.kotlin.*", ".*", kotlinVersion)
                     }
                 }
             }
