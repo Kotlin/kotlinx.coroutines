@@ -7,7 +7,6 @@ import android.view.*
 import androidx.annotation.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.internal.*
-import java.lang.reflect.*
 import kotlin.coroutines.*
 
 /**
@@ -49,7 +48,7 @@ internal class AndroidDispatcherFactory : MainDispatcherFactory {
 
     override fun createDispatcher(allFactories: List<MainDispatcherFactory>): MainCoroutineDispatcher {
         val mainLooper = Looper.getMainLooper() ?: throw IllegalStateException("The main looper is not available")
-        return HandlerContext(mainLooper.asHandler(async = true))
+        return HandlerContext(mainLooper.asHandler())
     }
 
     override fun hintOnError(): String = "For tests Dispatchers.setMain from kotlinx-coroutines-test module can be used"
@@ -77,32 +76,16 @@ public fun Handler.asCoroutineDispatcher(name: String? = null): HandlerDispatche
 private const val MAX_DELAY = Long.MAX_VALUE / 2 // cannot delay for too long on Android
 
 @VisibleForTesting
-internal fun Looper.asHandler(async: Boolean): Handler {
-    // Async support was added in API 16.
-    if (!async || Build.VERSION.SDK_INT < 16) {
-        return Handler(this)
-    }
-
-    if (Build.VERSION.SDK_INT >= 28) {
-        // TODO compile against API 28 so this can be invoked without reflection.
-        val factoryMethod = Handler::class.java.getDeclaredMethod("createAsync", Looper::class.java)
-        return factoryMethod.invoke(null, this) as Handler
-    }
-
-    val constructor: Constructor<Handler>
-    try {
-        constructor = Handler::class.java.getDeclaredConstructor(Looper::class.java,
-            Handler.Callback::class.java, Boolean::class.javaPrimitiveType)
-    } catch (ignored: NoSuchMethodException) {
-        // Hidden constructor absent. Fall back to non-async constructor.
-        return Handler(this)
-    }
-    return constructor.newInstance(this, null, true)
+internal fun Looper.asHandler(): Handler = when {
+    // There is no constructor for an async `Handler` before API 17.
+    Build.VERSION.SDK_INT <= 16 -> Handler(this)
+    Build.VERSION.SDK_INT >= 28 -> ApiLevelFrom28.looperAsHandler(this)
+    else -> ApiLevel17to27.looperAsHandler(this)
 }
 
 @JvmField
 @Deprecated("Use Dispatchers.Main instead", level = DeprecationLevel.HIDDEN)
-internal val Main: HandlerDispatcher? = runCatching { HandlerContext(Looper.getMainLooper().asHandler(async = true)) }.getOrNull()
+internal val Main: HandlerDispatcher? = runCatching { HandlerContext(Looper.getMainLooper().asHandler()) }.getOrNull()
 
 /**
  * Implements [CoroutineDispatcher] on top of an arbitrary Android [Handler].
@@ -208,4 +191,18 @@ private fun postFrameCallback(choreographer: Choreographer, cont: CancellableCon
     choreographer.postFrameCallback { nanos ->
         with(cont) { Dispatchers.Main.resumeUndispatched(nanos) }
     }
+}
+
+private object ApiLevel17to27 {
+    // API 17..27 have `Handler(Looper, Callback, boolean)`: present on devices, but `@hide` (not in the public SDK).
+    fun looperAsHandler(looper: Looper): Handler = try {
+        Handler(looper, null, true)
+    } catch (ignored: NoSuchMethodError) {
+        // Not expected on stock Android; guards against framework builds without the hidden constructor.
+        Handler(looper)
+    }
+}
+
+private object ApiLevelFrom28 {
+    fun looperAsHandler(looper: Looper): Handler = Handler.createAsync(looper)
 }
