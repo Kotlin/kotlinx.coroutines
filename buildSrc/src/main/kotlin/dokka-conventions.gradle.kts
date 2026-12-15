@@ -41,6 +41,7 @@ private fun Project.condigureDokkaSetup() {
     dokka {
         dokkaPublications.configureEach {
             suppressInheritedMembers = true
+            failOnWarning = true
         }
         dokkaSourceSets.configureEach {
             jdkVersion = 11
