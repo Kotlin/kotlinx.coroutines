@@ -32,7 +32,7 @@ dependencies {
 For JUnit4 debug module provides special test rule, [CoroutinesTimeout], for installing debug probes
 and to dump coroutines on timeout to simplify tests debugging.
 
-Its usage is better demonstrated by the example (runnable code is [here](test/TestRuleExample.kt)):
+Its usage is better demonstrated by the example (runnable code is [here](https://github.com/Kotlin/kotlinx.coroutines/blob/master/kotlinx-coroutines-debug/test/TestRuleExample.kt)):
  
 ```kotlin
 class TestRuleExample {
@@ -79,7 +79,7 @@ application throughput.
 ### Example of usage
 
 Capabilities of this module can be demonstrated by the following example 
-(runnable code is [here](test/Example.kt)):
+(runnable code is [here](https://github.com/Kotlin/kotlinx.coroutines/blob/master/kotlinx-coroutines-debug/test/Example.kt)):
 
 ```kotlin
 suspend fun computeValue(): String = coroutineScope {

@@ -11,7 +11,7 @@ Coroutine builders:
 
 Note that `Mono` and `Flux` are subclasses of [Reactive Streams](https://www.reactive-streams.org)'
 `Publisher` and extensions for it are covered by the
-[kotlinx-coroutines-reactive](../kotlinx-coroutines-reactive) module.
+[kotlinx-coroutines-reactive](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-reactive/) module.
 
 Integration with [Flow]:
 

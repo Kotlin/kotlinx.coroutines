@@ -37,7 +37,7 @@ Suspending extension functions and suspending iteration:
 
 Note that `Flowable` is a subclass of [Reactive Streams](https://www.reactive-streams.org)
 `Publisher` and extensions for it are covered by
-[kotlinx-coroutines-reactive](../kotlinx-coroutines-reactive) module.
+[kotlinx-coroutines-reactive](https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-reactive/) module.
 
 Conversion functions:
 
