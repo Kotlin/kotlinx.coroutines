@@ -241,6 +241,29 @@ class SharedFlowScenarioTest : TestBase() {
             collect(b, 6)
         }
 
+    @Test
+    fun testRendezvousFastCollectorPassesCancelledEmittersThatGetRemoved() =
+        testSharedFlow<Int>(MutableSharedFlow()) {
+            val fast = subscribe("fast"); resumeCollecting(fast)
+            val slow = subscribe("slow"); resumeCollecting(slow)
+            yield() // enter the `collect` in both collectors
+            // send an element that `fast` will process but `slow` will get stuck on
+            val e0 = emitSuspends(0)
+            awaitCollected(fast, 0)
+            awaitCollected(slow, 0)
+            emitResumes(e0)
+            resumeCollecting(fast)
+            // send elements that `slow` will not process
+            val e1 = emitSuspends(1) // queue: [e1]
+            val e2 = emitSuspends(2) // queue: [e1, e2]
+            cancel(e1) // queue: [NO_VALUE, e2], but during this suspension, `fast` skips over the `NO_VALUE`
+            cancel(e2) // queue: [NO_VALUE]
+            val e3 = emitSuspends(3) // queue: [NO_VALUE, e3]. Must be visible to both `slow` and `fast`
+            collect(slow, 3) // moves the head forward (and this test checks if it moves it too far)
+            awaitCollected(fast, 3)
+            emitResumes(e3)
+        }
+
     private fun <T> testSharedFlow(
         sharedFlow: MutableSharedFlow<T>,
         scenario: suspend ScenarioDsl<T>.() -> Unit

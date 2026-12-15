@@ -626,12 +626,13 @@ internal open class SharedFlowImpl<T>(
         assert { replayIndex <= this.head + bufferSize }
     }
 
-    // Removes all the NO_VALUE items from the end of the queue and reduces its size
+    // Removes the extraneous NO_VALUE items from the end of the queue and reduces its size
     private fun cleanupTailLocked() {
         // If we have synchronous case, then keep one emitter queued
-        if (bufferCapacity == 0 && queueSize <= 1) return // return, don't clear it
+        val targetQueueSize = if (bufferCapacity == 0) 1 else 0
+        if (queueSize <= targetQueueSize) return
         val buffer = buffer!!
-        while (queueSize > 0 && buffer.getBufferAt(head + totalSize - 1) === NO_VALUE) {
+        while (queueSize > targetQueueSize && buffer.getBufferAt(head + totalSize - 1) === NO_VALUE) {
             queueSize--
             buffer.setBufferAt(head + totalSize, null)
         }
