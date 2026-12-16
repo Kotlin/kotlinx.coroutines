@@ -15,12 +15,12 @@ For best results it is recommended to use a recent version of R8, which produces
 When optimizations are enabled with R8 version 1.6.0 or later
 the following debugging features are permanently turned off to reduce the size of the resulting binary:
 
-* [Debugging mode](../../docs/debugging.md#debug-mode)
-* [Stacktrace recovery](../../docs/debugging.md#stacktrace-recovery)
+* [Debugging mode](https://kotlinlang.org/docs/coroutines-debugging.html#enable-debug-mode)
+* [Stacktrace recovery](https://kotlinlang.org/docs/coroutines-debugging.html#stack-trace-recovery)
 * The internal assertions in the library are also permanently removed.
 
 You can examine the corresponding rules in this 
-[`coroutines.pro`](resources/META-INF/com.android.tools/r8-from-1.6.0/coroutines.pro) file.
+[`coroutines.pro`](https://github.com/Kotlin/kotlinx.coroutines/blob/master/ui/kotlinx-coroutines-android/resources/META-INF/com.android.tools/r8-from-1.6.0/coroutines.pro) file.
 
 # Package kotlinx.coroutines.android
 
