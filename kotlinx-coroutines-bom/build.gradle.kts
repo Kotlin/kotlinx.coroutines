@@ -40,6 +40,6 @@ publishing {
 
 fun DefaultMavenPublication.unsetModuleDescriptorGenerator() {
     @Suppress("NULL_FOR_NONNULL_TYPE")
-    val generator: TaskProvider<Task> = null
+    val generator: TaskProvider<GenerateModuleMetadata> = null
     setModuleDescriptorGenerator(generator)
 }
