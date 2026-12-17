@@ -44,8 +44,11 @@ fun MavenPom.configureMavenCentralMetadata(project: Project) {
 
 fun signPublicationIfKeyPresent(project: Project, publication: MavenPublication) {
     val keyId = project.getSensitiveProperty("libs.sign.key.id")
+    project.logger.info("Key ID found: ${!keyId.isNullOrBlank()}")
     val signingKey = project.getSensitiveProperty("libs.sign.key.private")
+    project.logger.info("Signing key found: ${!signingKey.isNullOrBlank()}")
     val signingKeyPassphrase = project.getSensitiveProperty("libs.sign.passphrase")
+    project.logger.info("Signing key passphrase found: ${!signingKey.isNullOrBlank()}")
     if (!signingKey.isNullOrBlank()) {
         project.extensions.configure<SigningExtension>("signing") {
             useInMemoryPgpKeys(keyId, signingKey, signingKeyPassphrase)
