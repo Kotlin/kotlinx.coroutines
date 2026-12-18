@@ -6,7 +6,7 @@ buildscript {
 }
 
 allprojects {
-    val deployVersion = providers.gradleProperty("DeployVersion").orNull
+    val deployVersion = injectableGradleProperty("DeployVersion")
     if (deployVersion != null) version = deployVersion
 
     if (isSnapshotTrainEnabled(rootProject)) {
@@ -17,7 +17,7 @@ allprojects {
     }
 
     // This project property is set during nightly stress test
-    val stressTest = project.providers.gradleProperty("stressTest").orNull
+    val stressTest = project.injectableGradleProperty("stressTest")
     // Copy it to all test tasks
     tasks.withType(Test::class).configureEach {
         if (stressTest != null) {

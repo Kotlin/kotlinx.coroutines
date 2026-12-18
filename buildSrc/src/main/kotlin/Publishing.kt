@@ -55,7 +55,8 @@ fun signPublicationIfKeyPresent(project: Project, publication: MavenPublication)
 }
 
 private fun Project.getSensitiveProperty(name: String): String? {
-    return project.providers.gradleProperty(name).orNull ?: project.providers.environmentVariable(name).orNull
+    return project.injectableGradleProperty(name) as? String
+        ?: project.providers.environmentVariable(name).orNull
 }
 
 /**
