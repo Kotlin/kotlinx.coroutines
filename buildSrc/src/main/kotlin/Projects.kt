@@ -17,12 +17,12 @@ val Project.jdkToolchainVersion: Int get() =
  *
  * Properties are looked up in a wider scope compared to `Project.providers.gradleProperty` and besides
  * `gradle.properties` content and properties explicitly set on the command line, the scope also include
- * properties injected via build scripts. The latter in how TeamCity injects build parameters.
+ * properties injected via build scripts. The latter is how TeamCity injects build parameters.
  *
  * Consider using [.providers.gradleProperty][org.gradle.api.provider.ProviderFactory.gradleProperty] instead of this
  * function unless you're actually expecting properties injected by a CI system.
  *
- * And it's an allies to [findProperty].
+ * And it's an alias to [findProperty].
  */
 fun Project.injectableGradleProperty(name: String): Any? = findProperty(name)
 
