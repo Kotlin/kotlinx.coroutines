@@ -7,8 +7,7 @@ import kotlinx.coroutines.channels.*
 import kotlinx.coroutines.internal.*
 import kotlin.js.*
 
-// TODO: revert it when reverting 8e7e083aead461de3fcd2aa0ecdaa05ad8fb0685
-// @Suppress("INVISIBLE_REFERENCE") @JsOptionalExport(couldBeConvertedToExplicitExport = true)
+@Suppress("INVISIBLE_REFERENCE") @JsImplicitExport(couldBeConvertedToExplicitExport = true)
 public actual interface Flow<out T> {
     @JsExport.Ignore
     public actual suspend fun collect(collector: FlowCollector<T>)
