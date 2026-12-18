@@ -235,7 +235,7 @@ You may notice that the output order and thread names may change each time you r
 > You can display coroutine names next to thread names in the output of your code for additional information.
 > To do so, pass the `-Dkotlinx.coroutines.debug` VM option in your build tool or IDE run configuration.
 >
-> See [Debugging coroutines](https://github.com/Kotlin/kotlinx.coroutines/blob/master/docs/topics/debugging.md) for more information.
+> See [Debug coroutines](coroutines-debugging.md) for more information.
 >
 {style="tip"}
 
@@ -356,6 +356,9 @@ fun launchAll() {
  */
 ```
 {kotlin-runnable="true"}
+
+In this example, the `launchAll()` function doesn't need the `suspend` keyword, because it only starts the coroutines in the current `CoroutineScope` and then returns immediately.
+Only mark functions with `suspend` when it makes sense for them to pause and resume before returning.
 
 ## Coroutine builder functions
 
@@ -623,5 +626,5 @@ the JVM thread version may throw an out-of-memory error or slow down thread crea
 * Discover more about combining suspending functions in [Composing suspending functions](composing-suspending-functions.md).
 * Learn how to cancel coroutines and handle timeouts in [Cancellation and timeouts](coroutines-cancellation.md).
 * Dive deeper into coroutine execution and thread management in [Coroutine context and dispatchers](coroutine-context-and-dispatchers.md).
-* Learn how to return multiple asynchronously computed values in [Asynchronous flows](flow.md).
+* Learn how to return multiple asynchronously computed values in [Flows](coroutines-flow.md).
 
