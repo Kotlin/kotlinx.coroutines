@@ -221,7 +221,7 @@ tasks.withType<Test>().configureEach {
         showStandardStreams = true
         events = setOf(TestLogEvent.PASSED, TestLogEvent.FAILED)
     }
-    project.findProperty("stressTest")?.let { systemProperty("stressTest", it) }
+    project.injectableGradleProperty("stressTest")?.let { systemProperty("stressTest", it) }
 }
 
 tasks.named("check") {

@@ -32,7 +32,7 @@ subprojects {
         * ./gradlew :p:check -Pkover.enabled=true -- verifies coverage
         * ./gradlew :p:koverHtmlReport -Pkover.enabled=true -- generates HTML report
         */
-        if (project.findProperty("kover.enabled")?.toString()?.toBoolean() != true) {
+        if (project.injectableGradleProperty("kover.enabled")?.toString()?.toBoolean() != true) {
             disable()
         }
     }
