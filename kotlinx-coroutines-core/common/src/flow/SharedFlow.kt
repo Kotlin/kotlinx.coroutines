@@ -353,6 +353,7 @@ internal open class SharedFlowImpl<T>(
     private var buffer: Array<Any?>? = null // allocated when needed, allocated size always power of two
     private var replayIndex = 0L // minimal index from which new collector gets values
     private var minCollectorIndex = 0L // minimal index of active collectors, equal to replayIndex if there are none
+    private var minCollectorCount = 0 // number of collectors sitting on minCollectorIndex
     private var bufferSize = 0 // number of buffered values
     private var queueSize = 0 // number of queued emitters
 
@@ -466,12 +467,15 @@ internal open class SharedFlowImpl<T>(
     }
 
     private fun correctCollectorIndexesOnDropOldestLocked(newHead: Long) {
+        var newMinCollectorCount = 0
         forEachSlotLocked { slot ->
             if (slot.index in 0..<newHead) {
                 slot.index = newHead // force move it up (this collector was too slow and missed the value at its index)
             }
+            if (slot.index == newHead) newMinCollectorCount++
         }
         minCollectorIndex = newHead
+        minCollectorCount = newMinCollectorCount
     }
 
     // enqueues item to buffer array, caller shall increment either bufferSize or queueSize
@@ -528,22 +532,34 @@ internal open class SharedFlowImpl<T>(
 
     internal fun updateNewCollectorIndexLocked(): Long {
         val index = replayIndex
-        if (index < minCollectorIndex) minCollectorIndex = index
+        if (index < minCollectorIndex) {
+            minCollectorIndex = index
+            minCollectorCount = 1
+        } else if (index == minCollectorIndex) {
+            minCollectorCount++
+        }
         return index
     }
 
     // Is called when a collector disappears or changes index, returns a list of continuations to resume after lock
     internal fun updateCollectorIndexLocked(oldIndex: Long): Array<Continuation<Unit>?> {
         assert { oldIndex >= minCollectorIndex }
-        if (oldIndex > minCollectorIndex) return EMPTY_RESUMES // nothing changes, it was not min
+        if (oldIndex > minCollectorIndex || --minCollectorCount > 0) return EMPTY_RESUMES // nothing changes, it was not min
         // start computing new minimal index of active collectors
         val head = head
         var newMinCollectorIndex = head + bufferSize
         // take into account a special case of sync shared flow that can go past 1st queued emitter
         if (bufferCapacity == 0 && queueSize > 0) newMinCollectorIndex++
+        var newMinCollectorCount = 0
         forEachSlotLocked { slot ->
-            if (slot.index in 0..<newMinCollectorIndex) newMinCollectorIndex = slot.index
+            if (slot.index in 0..<newMinCollectorIndex) {
+                newMinCollectorIndex = slot.index
+                newMinCollectorCount = 1
+            } else if (slot.index == newMinCollectorIndex) {
+                newMinCollectorCount++
+            }
         }
+        minCollectorCount = newMinCollectorCount
         assert { newMinCollectorIndex >= minCollectorIndex } // can only grow
         if (newMinCollectorIndex <= minCollectorIndex) return EMPTY_RESUMES // nothing changes
         // Compute new buffer size if we drop items we no longer need and no emitter is resumed:
