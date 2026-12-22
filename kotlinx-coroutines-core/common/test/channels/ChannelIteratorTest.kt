@@ -31,7 +31,7 @@ class ChannelIteratorTest : TestBase() {
         val channel = Channel<Int?>(1, onUndeliveredElement = { undelivered.add(it) })
         val iterator = channel.iterator()
         val receiver = launch(start = CoroutineStart.UNDISPATCHED) {
-            iterator.hasNext()
+            assertTrue(iterator.hasNext())
             expectUnreached()
         }
         assertTrue(channel.trySend(1).isSuccess)
