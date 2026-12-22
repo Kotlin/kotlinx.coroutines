@@ -3,9 +3,34 @@ package kotlinx.coroutines.channels
 import kotlinx.coroutines.testing.*
 import kotlinx.atomicfu.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.selects.*
 import kotlin.test.*
 
 class ChannelUndeliveredElementTest : TestBase() {
+    @Test
+    fun testCancelFromResumedSender() = runTest {
+        checkCancelFromResumedSender { send(3) }
+    }
+
+    @Test
+    fun testCancelFromResumedSelectSender() = runTest {
+        checkCancelFromResumedSender { select<Unit> { onSend(3) {} } }
+    }
+
+    private suspend fun CoroutineScope.checkCancelFromResumedSender(sendElement: suspend Channel<Int>.() -> Unit) {
+        val undelivered = mutableListOf<Int>()
+        val channel = Channel<Int>(2, onUndeliveredElement = { undelivered.add(it) })
+        channel.send(1)
+        channel.send(2)
+        val sender = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
+            channel.sendElement()
+            channel.cancel()
+        }
+        assertEquals(1, channel.receive())
+        sender.join()
+        assertEquals(listOf(2, 3), undelivered.sorted())
+    }
+
     @Test
     fun testSendSuccessfully() = runTest {
         runAllKindsTest { kind ->
