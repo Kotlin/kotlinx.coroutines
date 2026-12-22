@@ -24,6 +24,7 @@ as long as the original message is attached.
 
 Both bug reports and feature requests are welcome.
 Submit issues [here](https://github.com/Kotlin/kotlinx.coroutines/issues).
+Check the [security policy](SECURITY.md) if you found a security vulnerability.
 Questions about usage and general inquiries are better suited for [StackOverflow](https://stackoverflow.com)
 or the `#coroutines` channel in [KotlinLang Slack](https://surveys.jetbrains.com/s3/kotlin-slack-sign-up).
 There, questions get answered much quicker than they do in this issue tracker,
