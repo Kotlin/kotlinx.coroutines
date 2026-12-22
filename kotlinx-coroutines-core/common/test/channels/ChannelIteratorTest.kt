@@ -1,5 +1,6 @@
 package kotlinx.coroutines.channels
 
+import kotlinx.coroutines.*
 import kotlinx.coroutines.testing.*
 import kotlin.test.*
 
@@ -22,5 +23,26 @@ class ChannelIteratorTest : TestBase() {
             channel.close(TestException())
             assertFailsWith<TestException> { iterator.hasNext() }
         }
+    }
+
+    @Test
+    fun testCancelledHasNextDoesNotRetainUndeliveredElement() = runTest {
+        val undelivered = mutableListOf<Int?>()
+        val channel = Channel<Int?>(1, onUndeliveredElement = { undelivered.add(it) })
+        val iterator = channel.iterator()
+        val receiver = launch(start = CoroutineStart.UNDISPATCHED) {
+            iterator.hasNext()
+            expectUnreached()
+        }
+        assertTrue(channel.trySend(1).isSuccess)
+        receiver.cancelAndJoin()
+        assertEquals(listOf<Int?>(1), undelivered)
+
+        assertTrue(channel.trySend(null).isSuccess)
+        channel.close()
+        assertTrue(iterator.hasNext())
+        assertTrue(iterator.hasNext())
+        assertNull(iterator.next())
+        assertFalse(iterator.hasNext())
     }
 }
