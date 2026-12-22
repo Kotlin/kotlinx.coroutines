@@ -45,4 +45,35 @@ class ChannelIteratorTest : TestBase() {
         assertNull(iterator.next())
         assertFalse(iterator.hasNext())
     }
+
+    @Test
+    fun testSuspendedHasNextReceivesNull() = runTest {
+        val channel = Channel<Int?>()
+        val iterator = channel.iterator()
+        val receiver = async(start = CoroutineStart.UNDISPATCHED) { iterator.hasNext() }
+        channel.send(null)
+        channel.close()
+        assertTrue(receiver.await())
+        assertTrue(iterator.hasNext())
+        assertNull(iterator.next())
+        assertFalse(iterator.hasNext())
+    }
+
+    @Test
+    fun testCloseWhileHasNextIsSuspended() = runTest {
+        val channel = Channel<Int>()
+        val receiver = async(start = CoroutineStart.UNDISPATCHED) { channel.iterator().hasNext() }
+        channel.close()
+        assertFalse(receiver.await())
+    }
+
+    @Test
+    fun testCloseWithExceptionWhileHasNextIsSuspended() = runTest {
+        val channel = Channel<Int>()
+        val receiver = launch(start = CoroutineStart.UNDISPATCHED) {
+            assertFailsWith<TestException> { channel.iterator().hasNext() }
+        }
+        channel.close(TestException())
+        receiver.join()
+    }
 }
