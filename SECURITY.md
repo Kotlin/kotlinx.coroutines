@@ -7,7 +7,7 @@ We appreciate your help in keeping kotlinx.coroutines and its users secure.
 Please report security vulnerabilities through [JetBrains YouTrack](https://youtrack.jetbrains.com/newIssue?project=KT&summary=&c=Type+Security+Problem&c=Affected+versions+Not+applicable&c=Subsystems+Kotlinx+Libraries&c=Planned+for+Not+applicable&c=Available+in+Not+applicable&c=Library+Coroutines).
 Select project `Kotlin`, subsystem `Kotlinx libraries`, library `Coroutines`, and set the issue type to **Security Problem** to restrict visibility.
 
-Do not disclose security vulnerabilities through public GitHub issues, pull requests, discussions, or other public channels.
+Please **do not** disclose security vulnerabilities through public GitHub issues, pull requests, discussions, or other public channels.
 
 Before conducting security testing or submitting a vulnerability report, please read and follow the [JetBrains Coordinated Disclosure Policy](https://www.jetbrains.com/legal/docs/terms/coordinated-disclosure/).
 
