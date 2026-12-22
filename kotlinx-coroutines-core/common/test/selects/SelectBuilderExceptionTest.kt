@@ -9,16 +9,19 @@ import kotlin.test.*
 
 @Suppress("DEPRECATION")
 class SelectBuilderExceptionTest : TestBase() {
-    private class TrackingDelay : CoroutineDispatcher(), Delay {
+    private class TrackingDelay(private val failOnSecond: Boolean = false) : CoroutineDispatcher(), Delay {
         var disposed = 0
+        private var scheduled = 0
 
         override fun dispatch(context: CoroutineContext, block: Runnable) = block.run()
 
         override fun scheduleResumeAfterDelay(timeMillis: Long, continuation: CancellableContinuation<Unit>) =
             error("Unexpected delay")
 
-        override fun invokeOnTimeout(timeMillis: Long, block: Runnable, context: CoroutineContext): DisposableHandle =
-            DisposableHandle { disposed++ }
+        override fun invokeOnTimeout(timeMillis: Long, block: Runnable, context: CoroutineContext): DisposableHandle {
+            if (++scheduled == 2 && failOnSecond) throw TestException()
+            return DisposableHandle { disposed++ }
+        }
     }
 
     @Test
@@ -90,5 +93,50 @@ class SelectBuilderExceptionTest : TestBase() {
         }
         assertTrue(mutex.holdsLock(owner))
         mutex.unlock(owner)
+    }
+
+    @Test
+    fun testUnbiasedRegistrationFailure() = runTest {
+        val delay = TrackingDelay(failOnSecond = true)
+        withContext(delay) {
+            assertFailsWith<TestException> {
+                selectUnbiased<Unit> {
+                    onTimeout(100) { expectUnreached() }
+                    onTimeout(200) { expectUnreached() }
+                }
+            }
+            assertEquals(1, delay.disposed)
+        }
+    }
+
+    @Test
+    fun testOldBuilderFailure() = runTest {
+        val delay = TrackingDelay()
+        withContext(delay) {
+            assertFailsWith<TestException> {
+                selectOld<Unit> {
+                    onTimeout(100) { expectUnreached() }
+                    throw TestException()
+                }
+            }
+            assertEquals(1, delay.disposed)
+        }
+    }
+
+    @Test
+    fun testPendingSendIsDisposedOnce() = runTest {
+        val dropped = mutableListOf<Int>()
+        val channel = Channel<Int>(onUndeliveredElement = { dropped.add(it) })
+        val failure = CancellationException("builder failed")
+        val thrown = assertFailsWith<CancellationException> {
+            select<Unit> {
+                channel.onSend(1) { expectUnreached() }
+                throw failure
+            }
+        }
+        assertSame(failure, thrown)
+        assertEquals(listOf(1), dropped)
+        channel.cancel()
+        assertEquals(listOf(1), dropped)
     }
 }
