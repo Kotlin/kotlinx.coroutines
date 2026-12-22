@@ -2577,7 +2577,7 @@ internal open class BufferedChannel<E>(
         sendersAndCloseStatus.loop { cur ->
             val curCounter = cur.sendersCounter
             if (curCounter >= value) return
-            val update = constructSendersAndCloseStatus(curCounter, cur.sendersCloseStatus)
+            val update = constructSendersAndCloseStatus(value, cur.sendersCloseStatus)
             if (sendersAndCloseStatus.compareAndSet(cur, update)) return
         }
 
