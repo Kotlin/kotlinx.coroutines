@@ -17,8 +17,7 @@ class MavenPublicationMetaInfValidator {
                 "com.android.tools/r8/coroutines.pro",
                 "proguard/coroutines.pro",
                 "versions/9/module-info.class",
-                "kotlinx_coroutines_core.version",
-                "org/jetbrains/kotlinx/kotlinx-coroutines-core-jvm/verification.properties"
+                "kotlinx_coroutines_core.version"
             )
         )
     }
@@ -41,7 +40,6 @@ class MavenPublicationMetaInfValidator {
             add("proguard/coroutines.pro")
             add("versions/9/module-info.class")
             add("kotlinx_coroutines_android.version")
-            add("org/jetbrains/kotlinx/kotlinx-coroutines-android/verification.properties")
         }
         JarFile(clazz.protectionDomain.codeSource.location.file)
             .checkMetaInfStructure(expectedEntries)
