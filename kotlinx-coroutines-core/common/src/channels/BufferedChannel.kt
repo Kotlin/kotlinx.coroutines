@@ -1170,22 +1170,26 @@ internal open class BufferedChannel<E>(
         }
     }
 
-    private fun Any.tryResumeSender(segment: ChannelSegment<E>, index: Int): Boolean = when (this) {
+    private inline fun Any.tryResumeSender(
+        segment: ChannelSegment<E>,
+        index: Int,
+        crossinline beforeResume: () -> Unit = {}
+    ): Boolean = when (this) {
         is CancellableContinuation<*> -> { // suspended `send(e)` operation
             @Suppress("UNCHECKED_CAST")
             this as CancellableContinuation<Unit>
-            tryResume0(Unit)
+            tryResume0(Unit, beforeResume = beforeResume)
         }
         is SelectInstance<*> -> {
             this as SelectImplementation<*>
-            val trySelectResult = trySelectDetailed(clauseObject = this@BufferedChannel, result = Unit)
+            val trySelectResult = trySelectDetailed(clauseObject = this@BufferedChannel, result = Unit) { beforeResume() }
             // Clean the element slot to avoid memory leaks
             // if this `select` clause should be re-registered.
             if (trySelectResult === REREGISTER) segment.cleanElement(index)
             // Was the resumption successful?
             trySelectResult === SUCCESSFUL
         }
-        is SendBroadcast -> cont.tryResume0(true) // // suspended `sendBroadcast(e)` operation
+        is SendBroadcast -> cont.tryResume0(true, beforeResume = beforeResume)
         else -> error("Unexpected waiter: $this")
     }
 
@@ -1283,22 +1287,24 @@ internal open class BufferedChannel<E>(
                 // first moves the cell state to an intermediate `RESUMING_BY_EB`
                 // state, updating it to either `BUFFERED` (on successful resumption)
                 // or `INTERRUPTED_SEND` (on failure).
-                if (segment.casState(index, state, RESUMING_BY_EB)) {
-                    return if (state.tryResumeSender(segment, index)) {
-                        // The sender has been resumed successfully!
-                        // Move the cell to the logical buffer and finish.
-                        segment.setState(index, BUFFERED)
-                        true
-                    } else {
-                        // The resumption has failed.
-                        segment.setState(index, INTERRUPTED_SEND)
-                        segment.onCancelledRequest(index, false)
-                        false
-                    }
-                }
+                if (segment.casState(index, state, RESUMING_BY_EB))
+                    return resumeSenderInBuffer(state, segment, index)
             }
         }
         return updateCellExpandBufferSlow(segment, index, b)
+    }
+
+    private fun resumeSenderInBuffer(sender: Waiter, segment: ChannelSegment<E>, index: Int): Boolean {
+        // An unconfined sender may cancel the channel from completeResume.
+        // Publish the element first so cancellation can process this cell.
+        val resumed = sender.tryResumeSender(segment, index) {
+            segment.setState(index, BUFFERED)
+        }
+        if (!resumed) {
+            segment.setState(index, INTERRUPTED_SEND)
+            segment.onCancelledRequest(index, false)
+        }
+        return resumed
     }
 
     private fun updateCellExpandBufferSlow(
@@ -1344,19 +1350,8 @@ internal open class BufferedChannel<E>(
                         // first moves the cell state to an intermediate `RESUMING_BY_EB`
                         // state, updating it to either `BUFFERED` (on successful resumption)
                         // or `INTERRUPTED_SEND` (on failure).
-                        if (segment.casState(index, state, RESUMING_BY_EB)) {
-                            return if (state.tryResumeSender(segment, index)) {
-                                // The sender has been resumed successfully!
-                                // Move the cell to the logical buffer and finish.
-                                segment.setState(index, BUFFERED)
-                                true
-                            } else {
-                                // The resumption has failed.
-                                segment.setState(index, INTERRUPTED_SEND)
-                                segment.onCancelledRequest(index, false)
-                                false
-                            }
-                        }
+                        if (segment.casState(index, state, RESUMING_BY_EB))
+                            return resumeSenderInBuffer(state, segment, index)
                     }
                 }
                 // The cell stores an interrupted sender, skip it.
@@ -2122,7 +2117,7 @@ internal open class BufferedChannel<E>(
                         }
                         // A concurrent receiver is resuming a suspended sender.
                         // As the cell is covered by a receiver, finish immediately.
-                        state === RESUMING_BY_EB || state === RESUMING_BY_RCV -> break@process_segments
+                        state === RESUMING_BY_RCV -> break@process_segments
                         // A concurrent `expandBuffer()` is resuming a suspended sender.
                         // Wait in a spin-loop until the cell state changes.
                         state === RESUMING_BY_EB -> continue@update_cell
@@ -2954,12 +2949,14 @@ private val EXPAND_BUFFER_COMPLETION_WAIT_ITERATIONS = systemProp("kotlinx.corou
  * Tries to resume this continuation with the specified
  * value. Returns `true` on success and `false` on failure.
  */
-private fun <T> CancellableContinuation<T>.tryResume0(
+private inline fun <T> CancellableContinuation<T>.tryResume0(
     value: T,
-    onCancellation: ((cause: Throwable, value: T, context: CoroutineContext) -> Unit)? = null
+    noinline onCancellation: ((cause: Throwable, value: T, context: CoroutineContext) -> Unit)? = null,
+    beforeResume: () -> Unit = {}
 ): Boolean =
     tryResume(value, null, onCancellation).let { token ->
         if (token != null) {
+            beforeResume()
             completeResume(token)
             true
         } else false
