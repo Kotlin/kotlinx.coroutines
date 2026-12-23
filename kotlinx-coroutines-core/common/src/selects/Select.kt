@@ -628,7 +628,10 @@ internal open class SelectImplementation<R>(
     fun trySelectDetailed(clauseObject: Any, result: Any?) =
         TrySelectDetailedResult(trySelectInternal(clauseObject, result))
 
-    private fun trySelectInternal(clauseObject: Any, internalResult: Any?): Int {
+    internal fun trySelectDetailed(clauseObject: Any, result: Any?, beforeResume: () -> Unit) =
+        TrySelectDetailedResult(trySelectInternal(clauseObject, result, beforeResume))
+
+    private fun trySelectInternal(clauseObject: Any, internalResult: Any?, beforeResume: (() -> Unit)? = null): Int {
         while (true) {
             when (val curState = state.value) {
                 // Perform a rendezvous with this select if it is in WAITING state.
@@ -641,7 +644,7 @@ internal open class SelectImplementation<R>(
                         // Success! Store the resumption value and
                         // try to resume the continuation.
                         this.internalResult = internalResult
-                        if (cont.tryResume(onCancellation)) return TRY_SELECT_SUCCESSFUL
+                        if (cont.tryResume(onCancellation, beforeResume)) return TRY_SELECT_SUCCESSFUL
                         // If the resumption failed, we need to clean the [result] field to avoid memory leaks.
                         this.internalResult = NO_RESULT
                         return TRY_SELECT_CANCELLED
@@ -860,10 +863,12 @@ internal open class SelectImplementation<R>(
 }
 
 private fun CancellableContinuation<Unit>.tryResume(
-    onCancellation: ((cause: Throwable, value: Any?, context: CoroutineContext) -> Unit)?
+    onCancellation: ((cause: Throwable, value: Any?, context: CoroutineContext) -> Unit)?,
+    beforeResume: (() -> Unit)?
 ): Boolean {
     val token =
         tryResume(Unit, null, onCancellation) ?: return false
+    beforeResume?.invoke()
     completeResume(token)
     return true
 }
