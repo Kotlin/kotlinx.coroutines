@@ -21,10 +21,18 @@ dependencyResolutionManagement {
         }
     }
 
+    fun RepositoryHandler.googleRepositoryWithCacheRedirect(action: MavenArtifactRepository.() -> Unit) {
+        if (cacheRedirectorEnabled) {
+            maven("https://cache-redirector.jetbrains.com/dl.google.com/dl/android/maven2/") { this.action() }
+        } else {
+            google { this.action() }
+        }
+    }
+
     fun ProviderFactory.isSnapshotTrainEnabled(): Boolean =
         !gradleProperty("build_snapshot_train").orNull.isNullOrBlank()
 
-    fun RepositoryHandler.configureJsRepositories() {
+    fun RepositoryHandler.configureWebRepositories() {
         val cacheRedirectorDomainPrefix = if (cacheRedirectorEnabled) "cache-redirector.jetbrains.com/" else ""
         ivy("https://${cacheRedirectorDomainPrefix}nodejs.org/dist/") {
             name = "Node Distributions at $url"
@@ -66,7 +74,7 @@ dependencyResolutionManagement {
             }
         }
 
-        google {
+        googleRepositoryWithCacheRedirect {
             content {
                 includeGroupByRegex("androidx.*")
                 includeGroupByRegex("com\\.google\\.android.*")
@@ -80,7 +88,7 @@ dependencyResolutionManagement {
         gradlePortalWithCacheRedirect()
         mavenCentralWithCacheRedirect()
 
-        configureJsRepositories()
+        configureWebRepositories()
     }
 
     pluginManagement {

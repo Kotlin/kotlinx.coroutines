@@ -260,8 +260,6 @@ kover {
                 classes(
                     "kotlinx.coroutines.debug.*", // Tested by debug module
                     "kotlinx.coroutines.channels.ChannelsKt__DeprecatedKt*", // Deprecated
-                    "kotlinx.coroutines.scheduling.LimitingDispatcher", // Deprecated
-                    "kotlinx.coroutines.scheduling.ExperimentalCoroutineDispatcher", // Deprecated
                     "kotlinx.coroutines.flow.FlowKt__MigrationKt*", // Migrations
                     "kotlinx.coroutines.flow.LintKt*", // Migrations
                     "kotlinx.coroutines.internal.WeakMapCtorCache", // Fallback implementation that we never test

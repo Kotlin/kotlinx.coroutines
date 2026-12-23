@@ -209,7 +209,7 @@ tasks.withType<Test>().configureEach {
         showStandardStreams = true
         events = setOf(TestLogEvent.PASSED, TestLogEvent.FAILED)
     }
-    project.providers.gradleProperty("stressTest").orNull?.let { systemProperty("stressTest", it) }
+    project.injectableGradleProperty("stressTest")?.let { systemProperty("stressTest", it) }
 }
 
 tasks.withType<KotlinCompilationTask<*>>().configureEach {

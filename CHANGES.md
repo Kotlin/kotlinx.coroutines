@@ -1,5 +1,45 @@
 # Change log for kotlinx.coroutines
 
+## Version 1.12.0-rc01
+
+### Various
+
+* Kotlin was updated to 2.3.21 (#4676).
+* Marked the library API entries for the [unused return value checker](https://kotlinlang.org/docs/unused-return-value-checker.html) (#4771).
+* Various documentation improvements.
+
+### Breaking changes and deprecations
+
+* Introduced `nonCancellable` as the structured-concurrency replacement for `NonCancellable` (#4768).
+* The `await` overloads that cancelled their source were renamed to `consume` (#4329) and received the `mayInterruptIfRunning` parameter where applicable (#4814).
+* Ensured that coroutines starting with `CoroutineStart.ATOMIC` rethrow the exception thrown during the original `dispatch` call (#4792).
+
+### Small additions
+
+* In `kotlinx-coroutines-slf4j`, added `plus` functions to `MDCContext` (#4600). Thanks, @schielek!
+* On Kotlin/JS, implemented exporting `Flow` (#4625) and `ReceiveChannel` (#4632, #4718) as an async iterable. Thanks, @JSMonk!
+* On Kotlin/JS, implemented exporting the `.value` property of a `StateFlow` (#4787). Thanks, @JSMonk!
+* Added the `callsInPlace` contract to `MutableStateFlow` update functions (#4709). Thanks, @JakeWharton!
+
+### Bug fixes and improvements
+
+* Fixed several bugs in `Dispatchers.IO` and `Dispatchers.Default` that would sometimes lead to no progress being made (#4743, #4528, #4751).
+* Improved the performance of `flow` emissions in many cases (#4767). Solid 20% for straightforward no-dispatch cases! Thanks, @xiaohecheng-1!
+* Improved the performance of creating new coroutines, especially when thread context elements are present (#4744). Thanks, @chaoren!
+* Improved the performance of running (#4715) and attaching (#4619) `DebugProbes`.
+* Improved the performance of `Dispatchers.Main` initialization on Android (#4660).
+* Fixed flow emissions not restoring the thread context elements in some scenarios (#4754).
+* Fixed `SharedFlow` with no buffer occasionally missing emissions when other emitters get cancelled (#4759).
+* Fixed `runTest` not waiting for `backgroundScope` tasks to finish (#4685).
+* Fixed fusing `merge` and `flatMapMerge` with subsequent `buffer` invocations (#4795).
+* Fixed `flatMapMerge` not starting the upstream atomically (#4815).
+* Fixed `Dispatchers.Default.limitedParallelism()` potentially starving `Dispatchers.Default` of threads (#4804).
+* Fixed a potential crash in stacktrace recovery if classes are removed from the classpath (#4677). Thanks, @chaoren!
+* Fixed a thread local remaining after `runBlocking` completes (#4786).
+* On Kotlin/JS with React Native, changed the dispatching strategy to improve the overall performance of using `kotlinx.coroutines` (#4562).
+* On Kotlin/Wasm, ensured `Promise.await` throws a `JsError` on a rejected promise (#4678).
+* Made dispatching to multithreaded dispatchers on Kotlin/Native non-blocking (#4711).
+
 ## Version 1.11.0
 
 ### Various

@@ -114,7 +114,7 @@ internal fun <T1, T2, R> zipImpl(flow: Flow<T1>, flow2: Flow<T2>, transform: sus
                 /*
                  * Non-trivial undispatched (because we are in the right context and there is no structured concurrency)
                  * hierarchy:
-                 * -Outer coroutineScope that owns the whole zip process
+                 * - Outer coroutineScope that owns the whole zip process
                  * - First flow is collected by the child of coroutineScope, collectJob.
                  *    So it can be safely cancelled as soon as the second flow is done
                  * - **But** the downstream MUST NOT be cancelled when the second flow is done,
@@ -123,9 +123,9 @@ internal fun <T1, T2, R> zipImpl(flow: Flow<T1>, flow2: Flow<T2>, transform: sus
                  * with coroutines scope via a channel, but it's way too expensive, so
                  * we are using this trick instead.
                  */
-                val scopeContext = coroutineContext
+                val scopeContext = UndispatchedMarker.install(coroutineContext)
                 val cnt = threadContextElements(scopeContext)
-                withContextUndispatched(coroutineContext + collectJob, Unit) {
+                withContextUndispatched(scopeContext + collectJob, Unit) {
                     flow.collect { value ->
                         withContextUndispatched(scopeContext, Unit, cnt) {
                             val otherValue = second.receiveCatching().getOrElse {

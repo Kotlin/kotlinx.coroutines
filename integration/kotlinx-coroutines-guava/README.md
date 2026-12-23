@@ -4,16 +4,16 @@ Integration with Guava [ListenableFuture](https://github.com/google/guava/wiki/L
 
 Coroutine builders:
 
-| **Name** | **Result** | **Scope**  | **Description**
-| -------- | ---------- | ---------- | ---------------
-| [future] | [ListenableFuture][com.google.common.util.concurrent.ListenableFuture] | [CoroutineScope] | Returns a single value with the future result 
+| **Name**                                  | **Result**                                                             | **Scope**        | **Description**                               |
+|-------------------------------------------|------------------------------------------------------------------------|-----------------------------------------------------|-----------------------------------------------|
+| [future][kotlinx.coroutines.guava.future] | [ListenableFuture][com.google.common.util.concurrent.ListenableFuture] | [CoroutineScope][kotlinx.coroutines.CoroutineScope] | Returns a single value with the future result |
 
 Extension functions:
 
-| **Name** | **Description**
-| -------- | ---------------
-| [ListenableFuture.await][com.google.common.util.concurrent.ListenableFuture.await] | Awaits for completion of the future (cancellable)
-| [Deferred.asListenableFuture][kotlinx.coroutines.Deferred.asListenableFuture] | Converts a deferred value to the future
+| **Name**                                                                           | **Description**                                   |
+|------------------------------------------------------------------------------------|---------------------------------------------------|
+| [ListenableFuture.await][kotlinx.coroutines.guava.await] | Awaits for completion of the future (cancellable) |
+| [Deferred.asListenableFuture][kotlinx.coroutines.guava.asListenableFuture]      | Converts a deferred value to the future           |
 
 ## Example
 
@@ -51,14 +51,14 @@ Integration with Guava [ListenableFuture](https://github.com/google/guava/wiki/L
 <!--- MODULE kotlinx-coroutines-core -->
 <!--- INDEX kotlinx.coroutines -->
 
-[CoroutineScope]: https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/-coroutine-scope/index.html
+[kotlinx.coroutines.CoroutineScope]: https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-core/kotlinx.coroutines/-coroutine-scope/index.html
 
 <!--- MODULE kotlinx-coroutines-guava -->
 <!--- INDEX kotlinx.coroutines.guava -->
 
-[future]: https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-guava/kotlinx.coroutines.guava/future.html
-[com.google.common.util.concurrent.ListenableFuture.await]: https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-guava/kotlinx.coroutines.guava/await.html
-[kotlinx.coroutines.Deferred.asListenableFuture]: https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-guava/kotlinx.coroutines.guava/as-listenable-future.html
+[kotlinx.coroutines.guava.future]: https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-guava/kotlinx.coroutines.guava/future.html
+[kotlinx.coroutines.guava.await]: https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-guava/kotlinx.coroutines.guava/await.html
+[kotlinx.coroutines.guava.asListenableFuture]: https://kotlinlang.org/api/kotlinx.coroutines/kotlinx-coroutines-guava/kotlinx.coroutines.guava/as-listenable-future.html
 
 <!--- INDEX com.google.common.util.concurrent -->
 

@@ -3,14 +3,12 @@ package kotlinx.coroutines.android
 import kotlinx.coroutines.testing.*
 import android.os.*
 import kotlinx.coroutines.*
-import org.junit.Test
 import org.junit.runner.*
 import org.robolectric.*
 import org.robolectric.Shadows.*
 import org.robolectric.annotation.*
 import org.robolectric.shadows.*
 import org.robolectric.util.*
-import java.util.concurrent.*
 import kotlin.test.*
 
 @RunWith(RobolectricTestRunner::class)
@@ -42,10 +40,10 @@ class HandlerDispatcherAsyncTest : TestBase() {
     }
 
     @Test
-    fun asyncMessagesApi14() = runTest {
-        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 14)
+    fun asyncMessagesApi16() = runTest {
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 16)
 
-        val main = Looper.getMainLooper().asHandler(async = true).asCoroutineDispatcher()
+        val main = Looper.getMainLooper().asHandler().asCoroutineDispatcher()
 
         val mainLooper = shadowOf(Looper.getMainLooper())
         mainLooper.pause()
@@ -61,10 +59,10 @@ class HandlerDispatcherAsyncTest : TestBase() {
     }
 
     @Test
-    fun asyncMessagesApi16() = runTest {
-        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 16)
+    fun asyncMessagesApi17() = runTest {
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 17)
 
-        val main = Looper.getMainLooper().asHandler(async = true).asCoroutineDispatcher()
+        val main = Looper.getMainLooper().asHandler().asCoroutineDispatcher()
 
         val mainLooper = shadowOf(Looper.getMainLooper())
         mainLooper.pause()
@@ -83,7 +81,7 @@ class HandlerDispatcherAsyncTest : TestBase() {
     fun asyncMessagesApi28() = runTest {
         ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 28)
 
-        val main = Looper.getMainLooper().asHandler(async = true).asCoroutineDispatcher()
+        val main = Looper.getMainLooper().asHandler().asCoroutineDispatcher()
 
         val mainLooper = shadowOf(Looper.getMainLooper())
         mainLooper.pause()
@@ -99,28 +97,9 @@ class HandlerDispatcherAsyncTest : TestBase() {
     }
 
     @Test
-    fun noAsyncMessagesIfNotRequested() = runTest {
-        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 28)
-
-        val main = Looper.getMainLooper().asHandler(async = false).asCoroutineDispatcher()
-
-        val mainLooper = shadowOf(Looper.getMainLooper())
-        mainLooper.pause()
-        val mainMessageQueue = shadowOf(Looper.getMainLooper().queue)
-
-        val job = launch(main) {
-            expect(2)
-        }
-
-        val message = mainMessageQueue.head
-        assertFalse(message.isAsynchronous)
-        job.join(mainLooper)
-    }
-
-    @Test
     fun testToString() {
         ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 28)
-        val main = Looper.getMainLooper().asHandler(async = true).asCoroutineDispatcher("testName")
+        val main = Looper.getMainLooper().asHandler().asCoroutineDispatcher("testName")
         assertEquals("testName", main.toString())
         assertEquals("testName.immediate", main.immediate.toString())
         assertEquals("testName.immediate", main.immediate.immediate.toString())

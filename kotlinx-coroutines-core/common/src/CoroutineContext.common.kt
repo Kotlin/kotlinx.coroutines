@@ -19,7 +19,8 @@ import kotlin.coroutines.*
 public expect fun CoroutineScope.newCoroutineContext(context: CoroutineContext): CoroutineContext
 
 /**
- * Creates a context for coroutine builder functions that do not launch a new coroutine, e.g. [withContext].
+ * Creates a context for coroutine builder functions that launch a lexically scoped coroutine with a different context,
+ * e.g. [withContext].
  * @suppress
  */
 @InternalCoroutinesApi

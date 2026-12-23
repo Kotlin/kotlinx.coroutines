@@ -200,7 +200,8 @@ tasks {
             "smokeTest:build",
             "java8Test:check",
             "safeDebugAgentTest:attachAgentWithoutKotlinStdlib",
-            "r8Test:testGcAnchor"
+            "r8Test:testGcAnchor",
+            "androidConsumerTest:check",
         )
     }
 

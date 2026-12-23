@@ -32,7 +32,7 @@ dependencies {
 For JUnit4 debug module provides special test rule, [CoroutinesTimeout], for installing debug probes
 and to dump coroutines on timeout to simplify tests debugging.
 
-Its usage is better demonstrated by the example (runnable code is [here](test/TestRuleExample.kt)):
+Its usage is better demonstrated by the example (runnable code is [here](https://github.com/Kotlin/kotlinx.coroutines/blob/master/kotlinx-coroutines-debug/test/TestRuleExample.kt)):
  
 ```kotlin
 class TestRuleExample {
@@ -61,7 +61,7 @@ stacktraces will be dumped to the console.
 ### Using as JVM agent
 
 Debug module can also be used as a standalone JVM agent to enable debug probes on the application startup.
-You can run your application with an additional argument: `-javaagent:kotlinx-coroutines-debug-1.11.0.jar`.
+You can run your application with an additional argument: `-javaagent:kotlinx-coroutines-debug-1.12.0-rc01.jar`.
 Additionally, on Linux and Mac OS X you can use `kill -5 $pid` command in order to force your application to print all alive coroutines.
 When used as Java agent, `"kotlinx.coroutines.debug.enable.creation.stack.trace"` system property can be used to control 
 [DebugProbes.enableCreationStackTraces] along with agent startup.
@@ -79,7 +79,7 @@ application throughput.
 ### Example of usage
 
 Capabilities of this module can be demonstrated by the following example 
-(runnable code is [here](test/Example.kt)):
+(runnable code is [here](https://github.com/Kotlin/kotlinx.coroutines/blob/master/kotlinx-coroutines-debug/test/Example.kt)):
 
 ```kotlin
 suspend fun computeValue(): String = coroutineScope {
