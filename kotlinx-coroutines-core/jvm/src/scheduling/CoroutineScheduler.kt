@@ -287,7 +287,13 @@ internal class CoroutineScheduler(
 
     // Guarded by synchronization
     private inline fun incrementCreatedWorkers(): Int = createdWorkers(controlState.incrementAndGet())
-    private inline fun decrementCreatedWorkers(): Int = createdWorkers(controlState.getAndDecrement())
+
+    // Guarded by synchronization, returns -1 if retiring fails, or idx of the last created worker otherwise
+    private fun tryRetireWorker(): Int = controlState.loop { state ->
+        val created = createdWorkers(state)
+        if (created - blockingTasks(state) <= corePoolSize) return -1
+        if (controlState.compareAndSet(state, state - 1)) return created
+    }
 
     private inline fun incrementBlockingTasks() = controlState.addAndGet(1L shl BLOCKING_SHIFT)
 
@@ -857,13 +863,18 @@ internal class CoroutineScheduler(
             synchronized(workers) {
                 // Make sure we're not trying race with termination of scheduler
                 if (isTerminated) return
-                // Someone else terminated, bail out
-                if (createdWorkers <= corePoolSize) return
                 /*
                  * See tryUnpark for state reasoning.
                  * If this CAS fails, then we were successfully unparked by other worker and cannot terminate.
                  */
                 if (!workerCtl.compareAndSet(PARKED, TERMINATED)) return
+                val lastIndex = tryRetireWorker()
+                if (lastIndex == -1) {
+                    // If retirement failed, it means that the number of CPU tasks is bigger
+                    // than the core pool size, we should not terminate.
+                    workerCtl.value = CLAIMED
+                    return
+                }
                 /*
                  * At this point this thread is no longer considered as usable for scheduling.
                  * We need multi-step choreography to reindex workers.
@@ -884,7 +895,6 @@ internal class CoroutineScheduler(
                  * 3) Move last worker into an index in array that was previously occupied by this worker,
                  *    if last worker was a different one (sic!).
                  */
-                val lastIndex = decrementCreatedWorkers()
                 if (lastIndex != oldIndex) {
                     val lastWorker = workers[lastIndex]!!
                     workers.setSynchronized(oldIndex, lastWorker)
