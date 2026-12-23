@@ -48,6 +48,7 @@ internal class SelectBuilderImpl<R>(
 
     @PublishedApi
     internal fun handleBuilderException(e: Throwable) {
+        onBuilderFailure(e)
         cont.resumeWithException(e) // will be thrown later via `cont.getResult()`
     }
 }

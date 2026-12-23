@@ -58,6 +58,9 @@ internal open class UnbiasedSelectImplementation<R>(context: CoroutineContext) :
     private fun shuffleAndRegisterClauses() = try {
         clausesToRegister.shuffle()
         clausesToRegister.forEach { it.register() }
+    } catch (e: Throwable) {
+        onBuilderFailure(e)
+        throw e
     } finally {
         clausesToRegister.clear()
     }

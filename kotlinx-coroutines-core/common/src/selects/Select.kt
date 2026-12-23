@@ -52,7 +52,12 @@ public suspend inline fun <R> select(crossinline builder: SelectBuilder<R>.() ->
         callsInPlace(builder, InvocationKind.EXACTLY_ONCE)
     }
     return SelectImplementation<R>(coroutineContext).run {
-        builder(this)
+        try {
+            builder(this)
+        } catch (e: Throwable) {
+            onBuilderFailure(e)
+            throw e
+        }
         // TAIL-CALL OPTIMIZATION: the only
         // suspend call is at the last position.
         doSelect()
@@ -750,6 +755,16 @@ internal open class SelectImplementation<R>(
         this.state.value = STATE_COMPLETED
         this.internalResult = NO_RESULT
         this.clauses = null
+    }
+
+    @PublishedApi
+    internal fun onBuilderFailure(cause: Throwable) {
+        val selected = state.value
+        val onCancellation = if (selected is SelectImplementation<*>.ClauseData) {
+            selected.createOnCancellationAction(this, internalResult)
+        } else null
+        invoke(cause)
+        onCancellation?.invoke(cause, Unit, context)
     }
 
     // [CompletionHandler] implementation, must be invoked on cancellation.

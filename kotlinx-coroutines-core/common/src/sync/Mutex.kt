@@ -136,8 +136,8 @@ internal open class MutexImpl(locked: Boolean) : SemaphoreAndMutexImpl(1, if (lo
     private val owner = atomic<Any?>(if (locked) null else NO_OWNER)
 
     private val onSelectCancellationUnlockConstructor: OnCancellationConstructor =
-        { _: SelectInstance<*>, owner: Any?, _: Any? ->
-            { _, _, _ -> unlock(owner) }
+        { _: SelectInstance<*>, owner: Any?, result: Any? ->
+            { _, _, _ -> if (result !== ON_LOCK_ALREADY_LOCKED_BY_OWNER) unlock(owner) }
         }
 
     override val isLocked: Boolean get() =
