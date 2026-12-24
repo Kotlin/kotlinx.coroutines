@@ -108,9 +108,13 @@ public fun <T: Any> Flow<T>.asObservable(context: CoroutineContext = EmptyCorout
      * ATOMIC is used here to provide stable behaviour of subscribe+dispose pair even if
      * asObservable is already invoked from unconfined
      */
-    val job = GlobalScope.launch(Dispatchers.Unconfined + context, start = CoroutineStart.ATOMIC) {
+    GlobalScope.launch(Dispatchers.Unconfined + context, start = CoroutineStart.ATOMIC) {
+        emitter.setCancellable(RxCancellable(coroutineContext.job))
         try {
-            collect { value -> emitter.onNext(value) }
+            collect { value ->
+                emitter.onNext(value)
+                coroutineContext.ensureActive()
+            }
             emitter.onComplete()
         } catch (e: Throwable) {
             // 'create' provides safe emitter, so we can unconditionally call on* here if exception occurs in `onComplete`
@@ -123,7 +127,6 @@ public fun <T: Any> Flow<T>.asObservable(context: CoroutineContext = EmptyCorout
             }
         }
     }
-    emitter.setCancellable(RxCancellable(job))
 }
 
 /**

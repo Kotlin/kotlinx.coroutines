@@ -115,10 +115,57 @@ class FlowAsObservableTest : TestBase() {
     }
 
     @Test
+    fun testSynchronousTakeCancelsUpstream() {
+        val seen = mutableListOf<Int>()
+        flowOf(1, 2, 3).onEach { seen += it }
+            .asObservable().take(1).test().assertResult(1)
+        assertEquals(listOf(1), seen)
+    }
+
+    @Test
+    fun testDisposedOnSubscribe() {
+        var active: Boolean? = null
+        flow<Int> {
+            active = currentCoroutineContext().isActive
+        }.asObservable().test(true).assertEmpty()
+        assertEquals(false, active)
+    }
+
+    @Test
+    fun testDisposeFromAnotherThreadDuringOnNext() {
+        lateinit var subscription: Disposable
+        var continued = false
+        flow {
+            emit(1)
+            continued = true
+        }.asObservable()
+            .doOnSubscribe { subscription = it }
+            .subscribe { kotlin.concurrent.thread { subscription.dispose() }.join() }
+        assertFalse(continued)
+    }
+
+    @Test
+    fun testCleanupFailureAfterTake() {
+        val failure = IllegalStateException()
+        val errors = mutableListOf<Throwable>()
+        withExceptionHandler({ errors.add(it) }) {
+            flow {
+                try {
+                    emit(1)
+                } finally {
+                    throw failure
+                }
+            }.asObservable().take(1).test().assertResult(1)
+        }
+        assertSame(failure, errors.single())
+    }
+
+    @Test
     fun testNonAtomicStart() = runTest {
         withContext(Dispatchers.Unconfined) {
             val observable = flow<Int> {
                 expect(1)
+                assertFalse(currentCoroutineContext().isActive)
             }.asObservable()
 
             val disposable = observable.subscribe({ expectUnreached() }, { expectUnreached() }, { expectUnreached() })
