@@ -591,7 +591,9 @@ internal open class SelectImplementation<R>(
                 }
                 // This `select` operation became completed during clauses re-registration.
                 curState is SelectImplementation<*>.ClauseData -> {
-                    cont.resume(Unit, curState.createOnCancellationAction(this, internalResult))
+                    val onCancellation = curState.createOnCancellationAction(this, internalResult)
+                    cont.invokeOnCancellation(this)
+                    cont.resume(Unit, onCancellation)
                     return@sc
                 }
                 // This `select` cannot be in any other state.
