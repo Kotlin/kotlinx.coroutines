@@ -4,6 +4,7 @@
 package kotlinx.coroutines.flow
 
 import kotlinx.coroutines.*
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.internal.*
 import kotlin.coroutines.*
 import kotlin.jvm.*
@@ -63,6 +64,8 @@ public fun <T> Flow<T>.take(count: Int): Flow<T> {
             }
         } catch (e: AbortFlowException) {
             e.checkOwnership(owner = ownershipMarker)
+            // The task might have been cancelled before AbortFlowException was thrown.
+            currentCoroutineContext().ensureActive()
         }
     }
 }

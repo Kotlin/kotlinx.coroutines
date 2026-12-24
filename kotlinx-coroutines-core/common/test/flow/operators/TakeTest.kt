@@ -2,6 +2,7 @@ package kotlinx.coroutines.flow
 
 import kotlinx.coroutines.testing.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.CoroutineStart.UNDISPATCHED
 import kotlin.test.*
 
 class TakeTest : TestBase() {
@@ -140,5 +141,23 @@ class TakeTest : TestBase() {
             }
         }
         assertEquals(listOf(1, 1, 1), outer.take(3).toList())
+    }
+
+
+    @Test
+    fun testTakeThrowOnCancellation() = runTest {
+        val job = launch(start = UNDISPATCHED) {
+            flow {
+                try {
+                    emit(Unit)
+                } finally {
+                    runCatching { yield() }
+                    finish(2)
+                }
+            }.take(1).collect()
+            expectUnreached()
+        }
+        expect(1)
+        job.cancel()
     }
 }
