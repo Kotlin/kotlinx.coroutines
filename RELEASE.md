@@ -84,4 +84,5 @@ To release a new `<version>` of `kotlinx-coroutines`:
    `git push`
 
 9. Propose the website documentation update:
-   * Set new value for [`KOTLINX_COROUTINES_RELEASE_TAG`](https://github.com/JetBrains/kotlin-web-site/blob/master/.teamcity/BuildParams.kt), creating a Pull Request in the website's repository. 
+   * Set new value for [`KOTLINX_COROUTINES_RELEASE_TAG`](https://github.com/JetBrains/kotlin-web-site/blob/master/.teamcity/BuildParams.kt), creating a Pull Request in the website's repository.
+   * Update coroutines version mentioned in tutorials and other documentation ([`coroutinesVersion` and `coroutinesEapVersion`](https://github.com/JetBrains/kotlin-web-site/blob/master/docs/v.list)). `coroutinesEapVersion` may differ from `coroutinesVersion` in cases when `coroutinesVersion` is not compatible with the upcoming Kotlin release and some special version is needed instead. In practice, it is unlikely to be the case.  
