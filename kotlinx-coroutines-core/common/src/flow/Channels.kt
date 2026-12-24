@@ -62,7 +62,7 @@ private suspend fun <T> FlowCollector<T>.emitAllImpl(channel: ReceiveChannel<T>,
  * In particular, [produceIn] returns the original channel.
  * Calls to [flowOn] have generally no effect, unless [buffer] is used to explicitly request buffering.
  */
-public fun <T> ReceiveChannel<T>.receiveAsFlow(): Flow<T> = ChannelAsFlow(this, consume = false)
+public fun <T> ReceiveChannel<T>.receiveAsFlow(): Flow<T> = ChannelAsFlow(this, consumption = null)
 
 /**
  * Represents the given receive channel as a hot flow and [consumes][ReceiveChannel.consume] the channel
@@ -84,7 +84,15 @@ public fun <T> ReceiveChannel<T>.receiveAsFlow(): Flow<T> = ChannelAsFlow(this, 
  * In particular, [produceIn] returns the original channel (but throws [IllegalStateException] on repeated calls).
  * Calls to [flowOn] have generally no effect, unless [buffer] is used to explicitly request buffering.
  */
-public fun <T> ReceiveChannel<T>.consumeAsFlow(): Flow<T> = ChannelAsFlow(this, consume = true)
+public fun <T> ReceiveChannel<T>.consumeAsFlow(): Flow<T> = ChannelAsFlow(this, ChannelConsumption())
+
+private class ChannelConsumption {
+    private val consumed = atomic(false)
+
+    fun markConsumed() {
+        check(!consumed.getAndSet(true)) { "ReceiveChannel.consumeAsFlow can be collected just once" }
+    }
+}
 
 /**
  * Represents an existing [channel] as [ChannelFlow] implementation.
@@ -94,30 +102,24 @@ public fun <T> ReceiveChannel<T>.consumeAsFlow(): Flow<T> = ChannelAsFlow(this, 
  */
 private class ChannelAsFlow<T>(
     private val channel: ReceiveChannel<T>,
-    private val consume: Boolean,
+    private val consumption: ChannelConsumption?,
     context: CoroutineContext = EmptyCoroutineContext,
     capacity: Int = Channel.OPTIONAL_CHANNEL,
     onBufferOverflow: BufferOverflow = BufferOverflow.SUSPEND
 ) : ChannelFlow<T>(context, capacity, onBufferOverflow) {
-    private val consumed = atomic(false)
+    private val consume: Boolean get() = consumption != null
 
-    private fun markConsumed() {
-        if (consume) {
-            check(!consumed.getAndSet(true)) { "ReceiveChannel.consumeAsFlow can be collected just once" }
-        }
-    }
-    
     override fun create(context: CoroutineContext, capacity: Int, onBufferOverflow: BufferOverflow): ChannelFlow<T> =
-        ChannelAsFlow(channel, consume, context, capacity, onBufferOverflow)
+        ChannelAsFlow(channel, consumption, context, capacity, onBufferOverflow)
 
     override fun dropChannelOperators(): Flow<T> =
-        ChannelAsFlow(channel, consume)
+        ChannelAsFlow(channel, consumption)
 
     override suspend fun collectTo(scope: ProducerScope<T>) =
         SendingCollector(scope).emitAllImpl(channel, consume) // use efficient channel receiving code from emitAll
 
     override fun produceImpl(scope: CoroutineScope): ReceiveChannel<T> {
-        markConsumed() // fail fast on repeated attempt to collect it
+        consumption?.markConsumed() // fail fast on repeated attempt to collect it
         return if (capacity == Channel.OPTIONAL_CHANNEL) {
             channel // direct
         } else
@@ -126,7 +128,7 @@ private class ChannelAsFlow<T>(
 
     override suspend fun collect(collector: FlowCollector<T>) {
         if (capacity == Channel.OPTIONAL_CHANNEL) {
-            markConsumed()
+            consumption?.markConsumed()
             collector.emitAllImpl(channel, consume) // direct
         } else {
             super.collect(collector) // extra buffering channel, produceImpl will mark it as consumed

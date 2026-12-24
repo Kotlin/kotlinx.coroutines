@@ -19,6 +19,49 @@ class ChannelBuildersFlowTest : TestBase() {
     }
 
     @Test
+    fun testConsumeAsFlowBufferedFirst() = runTest {
+        val flow = produce { send(1) }.consumeAsFlow()
+        assertEquals(listOf(1), flow.buffer().toList())
+        assertFailsWith<IllegalStateException> { flow.collect() }
+    }
+
+    @Test
+    fun testConsumeAsFlowAfterFusion() = runTest {
+        val flow = produce { send(1) }.consumeAsFlow()
+        assertEquals(1, flow.single())
+        assertFailsWith<IllegalStateException> { flow.conflate().collect() }
+        assertFailsWith<IllegalStateException> { flow.flowOn(CoroutineName("other")).produceIn(this) }
+    }
+
+    @Test
+    fun testConsumeAsFlowWhileCollecting() = runTest {
+        val channel = Channel<Int>(1)
+        val flow = channel.consumeAsFlow()
+        val first = async(start = CoroutineStart.UNDISPATCHED) { flow.toList() }
+        assertFailsWith<IllegalStateException> { flow.buffer().produceIn(this) }
+        channel.send(1)
+        channel.close()
+        assertEquals(listOf(1), first.await())
+    }
+
+    @Test
+    fun testConsumeAsFlowAfterStateIn() = runTest {
+        val flow = produce { send(1) }.consumeAsFlow()
+        assertEquals(1, flow.buffer().stateIn(this).value)
+        assertFailsWith<IllegalStateException> { flow.collect() }
+    }
+
+    @Test
+    fun testReceiveAsFlowAfterFusion() = runTest {
+        val channel = Channel<Int>(1)
+        val flow = channel.receiveAsFlow()
+        assertSame(channel, flow.flowOn(CoroutineName("other")).produceIn(this))
+        channel.send(1)
+        channel.close()
+        assertEquals(listOf(1), flow.buffer().toList())
+    }
+
+    @Test
     fun testChannelReceiveAsFlow() = runTest {
         val channel = produce {
            repeat(10) {
