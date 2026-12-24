@@ -1616,7 +1616,7 @@ internal open class BufferedChannel<E>(
          * could happen concurrently.
          */
         @BenignDataRace
-        private var continuation: CancellableContinuationImpl<Boolean>? = null
+        private var continuation: CancellableContinuationImpl<Any?>? = null
 
         // `hasNext()` is just a special receive operation.
         override suspend fun hasNext(): Boolean {
@@ -1658,46 +1658,25 @@ internal open class BufferedChannel<E>(
             index: Int,
             /* The global index of the cell. */
             r: Long
-        ): Boolean = suspendCancellableCoroutineReusable { cont ->
-            this.continuation = cont
-            receiveImplOnNoWaiter( // <-- this is an inline function
-                segment = segment, index = index, r = r,
-                waiter = this, // store this iterator as a waiter
-                // In case of successful element retrieval, store
-                // it in `receiveResult` and resume the continuation.
-                // Importantly, the receiver coroutine may be cancelled
-                // after it is successfully resumed but not dispatched yet.
-                // In case `onUndeliveredElement` is present, we must
-                // invoke it in the latter case.
-                onElementRetrieved = { element ->
-                    this.receiveResult = element
-                    this.continuation = null
-                    cont.resume(true, onUndeliveredElement?.bindCancellationFun(element))
-                },
-                onClosed = { onClosedHasNextNoWaiterSuspend() }
-            )
+        ): Boolean {
+            val result = suspendCancellableCoroutineReusable<Any?> { cont ->
+                this.continuation = cont
+                receiveImplOnNoWaiter(
+                    segment = segment, index = index, r = r,
+                    waiter = this,
+                    onElementRetrieved = { element ->
+                        this.continuation = null
+                        cont.resume(element, onUndeliveredElement?.bindCancellationFun(element))
+                    },
+                    onClosed = { tryResumeHasNextOnClosedChannel() }
+                )
+            }
+            receiveResult = result
+            return result !== CHANNEL_CLOSED
         }
 
         override fun invokeOnCancellation(segment: Segment<*>, index: Int) {
             this.continuation?.invokeOnCancellation(segment, index)
-        }
-
-        private fun onClosedHasNextNoWaiterSuspend() {
-            // Read the current continuation and clean
-            // the corresponding field to avoid memory leaks.
-            val cont = this.continuation!!
-            this.continuation = null
-            // Update the `hasNext()` internal result.
-            this.receiveResult = CHANNEL_CLOSED
-            // If this channel was closed without exception,
-            // `hasNext()` should return `false`; otherwise,
-            // it throws the closing exception.
-            val cause = closeCause
-            if (cause == null) {
-                cont.resume(false)
-            } else {
-                cont.resumeWithException(recoverStackTrace(cause, cont))
-            }
         }
 
         @Suppress("UNCHECKED_CAST")
@@ -1717,12 +1696,10 @@ internal open class BufferedChannel<E>(
             // the corresponding field to avoid memory leaks.
             val cont = this.continuation!!
             this.continuation = null
-            // Store the retrieved element in `receiveResult`.
-            this.receiveResult = element
             // Try to resume this `hasNext()`. Importantly, the receiver coroutine
             // may be cancelled after it is successfully resumed but not dispatched yet.
             // In case `onUndeliveredElement` is specified, we need to invoke it in the latter case.
-            return cont.tryResume0(true, onUndeliveredElement?.bindCancellationFun(element))
+            return cont.tryResume0(element, onUndeliveredElement?.bindCancellationFun(element))
         }
 
         fun tryResumeHasNextOnClosedChannel() {
@@ -1733,16 +1710,12 @@ internal open class BufferedChannel<E>(
              */
             val cont = this.continuation!!
             this.continuation = null
-            // Update the `hasNext()` internal result and inform
-            // `BufferedChannel` extensions that synchronization
-            // of this receive operation is completed.
-            this.receiveResult = CHANNEL_CLOSED
             // If this channel was closed without exception,
             // `hasNext()` should return `false`; otherwise,
             // it throws the closing exception.
             val cause = closeCause
             if (cause == null) {
-                cont.resume(false)
+                cont.resume(CHANNEL_CLOSED)
             } else {
                 cont.resumeWithException(recoverStackTrace(cause, cont))
             }
