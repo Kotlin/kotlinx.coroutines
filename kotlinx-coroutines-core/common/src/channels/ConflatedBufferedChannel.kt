@@ -74,16 +74,21 @@ internal open class ConflatedBufferedChannel<E>(
         // The plain `send(..)` operation never suspends. Thus, either this
         // attempt to send the element succeeds or the channel is closed.
         // In any case, complete this `select` in the registration phase.
-        trySend(element as E).let {
-            it.onSuccess {
-                select.selectInRegistrationPhase(Unit)
-                return
-            }.onClosed {
-                select.selectInRegistrationPhase(CHANNEL_CLOSED)
-                return
-            }
+        val elem = element as E
+        val result = super.trySend(elem)
+        if (result.isSuccess) {
+            select.selectInRegistrationPhase(Unit)
+            return
         }
-        error("unreachable")
+        if (result.isClosed) {
+            onUndeliveredElement?.callUndeliveredElement(elem, select.context)
+            select.selectInRegistrationPhase(CHANNEL_CLOSED)
+            return
+        }
+        // The channel is full. For DROP_LATEST the sending element is dropped,
+        // so the `onUndeliveredElement` handler must be called, as in `send(..)`.
+        onUndeliveredElement?.callUndeliveredElement(elem, select.context)
+        select.selectInRegistrationPhase(Unit)
     }
 
     override fun shouldSendSuspend() = false // never suspends.

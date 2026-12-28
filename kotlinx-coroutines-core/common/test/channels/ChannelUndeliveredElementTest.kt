@@ -3,6 +3,7 @@ package kotlinx.coroutines.channels
 import kotlinx.coroutines.testing.*
 import kotlinx.atomicfu.*
 import kotlinx.coroutines.*
+import kotlinx.coroutines.selects.*
 import kotlin.test.*
 
 class ChannelUndeliveredElementTest : TestBase() {
@@ -192,6 +193,41 @@ class ChannelUndeliveredElementTest : TestBase() {
         })
         repeat(10) {
             val _ = channel.trySend(3)
+        }
+    }
+
+    @Test
+    fun testSelectOnSendDropLatestInvokesHandler() = runTest {
+        val dropped = ArrayList<Int>()
+        val channel = Channel<Int>(1, BufferOverflow.DROP_LATEST, onUndeliveredElement = { dropped.add(it) })
+        channel.send(1)
+        select<Unit> {
+            channel.onSend(2) { }
+        }
+        assertEquals(1, channel.receive())
+        assertEquals(listOf(2), dropped)
+    }
+
+    @Test
+    fun testSelectOnSendToClosedConflatedChannelInvokesHandler() = runTest {
+        for ((capacity, strategy) in listOf(
+            1 to BufferOverflow.DROP_OLDEST,
+            1 to BufferOverflow.DROP_LATEST,
+            Channel.CONFLATED to BufferOverflow.SUSPEND
+        )) {
+            val dropped = ArrayList<Int>()
+            val channel = Channel<Int>(
+                capacity = capacity,
+                onBufferOverflow = strategy,
+                onUndeliveredElement = { dropped.add(it) }
+            )
+            channel.close()
+            assertFailsWith<ClosedSendChannelException> {
+                select<Unit> {
+                    channel.onSend(1) { }
+                }
+            }
+            assertEquals(listOf(1), dropped)
         }
     }
 }
